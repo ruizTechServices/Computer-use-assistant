@@ -1,0 +1,32 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#3b82f6"/>
+      <stop offset="100%" style="stop-color:#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:rgba(255,255,255,0.3)"/>
+      <stop offset="100%" style="stop-color:rgba(255,255,255,0)"/>
+    </linearGradient>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
+  
+  <!-- Shine overlay -->
+  <rect width="512" height="256" rx="96" fill="url(#shine)"/>
+  
+  <!-- Face circle -->
+  <circle cx="256" cy="256" r="160" fill="none" stroke="white" stroke-width="24"/>
+  
+  <!-- Eyes -->
+  <circle cx="196" cy="226" r="28" fill="white"/>
+  <circle cx="316" cy="226" r="28" fill="white"/>
+  
+  <!-- Smile -->
+  <path d="M 176 296 Q 256 376 336 296" fill="none" stroke="white" stroke-width="24" stroke-linecap="round"/>
+  
+  <!-- Terminal cursor hint -->
+  <rect x="380" y="380" width="80" height="80" rx="12" fill="rgba(0,0,0,0.3)"/>
+  <text x="420" y="440" font-family="monospace" font-size="48" fill="white" text-anchor="middle">_</text>
+</svg>

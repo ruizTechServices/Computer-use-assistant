@@ -1,0 +1,336 @@
+// =============================================================================
+// CHAT MODAL COMPONENT - gio-assistant
+// Main chat interface
+// =============================================================================
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import MessageBubble from './MessageBubble';
+import TypingIndicator from './TypingIndicator';
+import { Message, ToolCall } from '../../shared/types';
+import './ChatModal.css';
+
+interface ChatModalProps {
+  onOpenSettings: () => void;
+}
+
+const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [inputValue, setInputValue] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [recentConversations, setRecentConversations] = useState<Array<{
+    id: string;
+    title: string;
+    updated: string;
+  }>>([]);
+  
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Initialize conversation
+  useEffect(() => {
+    const initConversation = async () => {
+      const result = await window.electronAPI.newConversation();
+      if (result.success && result.id) {
+        setConversationId(result.id);
+      }
+    };
+    initConversation();
+  }, []);
+
+  // Auto-scroll to bottom
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  // Focus input on mount
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  // Load recent conversations
+  const loadRecentConversations = useCallback(async () => {
+    const result = await window.electronAPI.listConversations(10);
+    if (result.success && result.conversations) {
+      setRecentConversations(result.conversations as Array<{
+        id: string;
+        title: string;
+        updated: string;
+      }>);
+    }
+  }, []);
+
+  // Handle sending message
+  const handleSend = async () => {
+    if (!inputValue.trim() || isLoading || !conversationId) return;
+
+    const userMessage = inputValue.trim();
+    setInputValue('');
+    setIsLoading(true);
+
+    // Optimistically add user message
+    const userMsgObj: Message = {
+      id: Date.now().toString(),
+      role: 'user',
+      content: userMessage,
+      timestamp: new Date().toISOString(),
+    };
+    setMessages(prev => [...prev, userMsgObj]);
+
+    try {
+      const result = await window.electronAPI.sendMessage(userMessage, conversationId);
+      
+      if (result.success && result.response) {
+        const assistantMsg: Message = {
+          id: (Date.now() + 1).toString(),
+          role: 'assistant',
+          content: result.response,
+          timestamp: new Date().toISOString(),
+          toolCalls: result.toolCalls,
+        };
+        setMessages(prev => [...prev, assistantMsg]);
+      } else {
+        // Error response
+        const errorMsg: Message = {
+          id: (Date.now() + 1).toString(),
+          role: 'assistant',
+          content: `Error: ${result.error || 'Unknown error occurred'}`,
+          timestamp: new Date().toISOString(),
+        };
+        setMessages(prev => [...prev, errorMsg]);
+      }
+    } catch (error: unknown) {
+      const err = error as Error;
+      const errorMsg: Message = {
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        content: `Error: ${err.message}`,
+        timestamp: new Date().toISOString(),
+      };
+      setMessages(prev => [...prev, errorMsg]);
+    } finally {
+      setIsLoading(false);
+      inputRef.current?.focus();
+    }
+  };
+
+  // Handle key press
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  // Start new conversation
+  const handleNewConversation = async () => {
+    const result = await window.electronAPI.newConversation();
+    if (result.success && result.id) {
+      setConversationId(result.id);
+      setMessages([]);
+      setShowHistory(false);
+    }
+  };
+
+  // Load existing conversation
+  const handleLoadConversation = async (id: string) => {
+    const result = await window.electronAPI.loadConversation(id);
+    if (result.success && result.conversation) {
+      const conv = result.conversation as { 
+        frontmatter: { id: string };
+        messages: Message[];
+      };
+      setConversationId(conv.frontmatter.id);
+      setMessages(conv.messages);
+      setShowHistory(false);
+    }
+  };
+
+  // Open in browser
+  const handleOpenInBrowser = async () => {
+    if (!conversationId) return;
+    await window.electronAPI.openInBrowser(conversationId);
+  };
+
+  // Hide window
+  const handleHide = () => {
+    window.electronAPI.hideWindow();
+  };
+
+  // Toggle history sidebar
+  const toggleHistory = async () => {
+    if (!showHistory) {
+      await loadRecentConversations();
+    }
+    setShowHistory(!showHistory);
+  };
+
+  return (
+    <div className="chat-modal">
+      {/* Header */}
+      <div className="chat-header drag-region">
+        <div className="header-left no-drag">
+          <button 
+            className="icon-btn"
+            onClick={toggleHistory}
+            title="History"
+          >
+            <HistoryIcon />
+          </button>
+          <button 
+            className="icon-btn"
+            onClick={handleNewConversation}
+            title="New Chat"
+          >
+            <PlusIcon />
+          </button>
+        </div>
+        
+        <span className="header-title">Gio Assistant</span>
+        
+        <div className="header-right no-drag">
+          <button 
+            className="icon-btn"
+            onClick={handleOpenInBrowser}
+            title="Open in Browser"
+            disabled={!conversationId}
+          >
+            <ExternalIcon />
+          </button>
+          <button 
+            className="icon-btn"
+            onClick={onOpenSettings}
+            title="Settings"
+          >
+            <SettingsIcon />
+          </button>
+          <button 
+            className="icon-btn close-btn"
+            onClick={handleHide}
+            title="Hide"
+          >
+            <CloseIcon />
+          </button>
+        </div>
+      </div>
+
+      {/* History Sidebar */}
+      {showHistory && (
+        <div className="history-sidebar">
+          <div className="history-header">
+            <span>Recent Chats</span>
+            <button className="icon-btn small" onClick={() => setShowHistory(false)}>
+              <CloseIcon />
+            </button>
+          </div>
+          <div className="history-list">
+            {recentConversations.map(conv => (
+              <button
+                key={conv.id}
+                className={`history-item ${conv.id === conversationId ? 'active' : ''}`}
+                onClick={() => handleLoadConversation(conv.id)}
+              >
+                <span className="history-title">{conv.title}</span>
+                <span className="history-date">
+                  {new Date(conv.updated).toLocaleDateString()}
+                </span>
+              </button>
+            ))}
+            {recentConversations.length === 0 && (
+              <p className="history-empty">No conversations yet</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Messages Area */}
+      <div className="messages-container">
+        {messages.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-icon">👋</div>
+            <p>Hey! How can I help?</p>
+            <span className="empty-hint">
+              I can search files, open apps, and access your chat history.
+            </span>
+          </div>
+        ) : (
+          messages.map(msg => (
+            <MessageBubble key={msg.id} message={msg} />
+          ))
+        )}
+        
+        {isLoading && <TypingIndicator />}
+        
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Input Area */}
+      <div className="input-container">
+        <input
+          ref={inputRef}
+          type="text"
+          value={inputValue}
+          onChange={e => setInputValue(e.target.value)}
+          onKeyPress={handleKeyPress}
+          placeholder="Message"
+          disabled={isLoading || !conversationId}
+          className="message-input"
+        />
+        <button 
+          className="send-btn"
+          onClick={handleSend}
+          disabled={!inputValue.trim() || isLoading || !conversationId}
+        >
+          <SendIcon />
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// Icons
+const HistoryIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10" />
+    <polyline points="12 6 12 12 16 14" />
+  </svg>
+);
+
+const PlusIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="12" y1="5" x2="12" y2="19" />
+    <line x1="5" y1="12" x2="19" y2="12" />
+  </svg>
+);
+
+const ExternalIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    <polyline points="15 3 21 3 21 9" />
+    <line x1="10" y1="14" x2="21" y2="3" />
+  </svg>
+);
+
+const SettingsIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+  </svg>
+);
+
+const CloseIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="18" y1="6" x2="6" y2="18" />
+    <line x1="6" y1="6" x2="18" y2="18" />
+  </svg>
+);
+
+const SendIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="12" y1="19" x2="12" y2="5" />
+    <polyline points="5 12 12 5 19 12" />
+  </svg>
+);
+
+export default ChatModal;

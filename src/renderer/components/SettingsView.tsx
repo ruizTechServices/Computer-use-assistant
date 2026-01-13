@@ -1,0 +1,226 @@
+// =============================================================================
+// SETTINGS VIEW COMPONENT - gio-assistant
+// User preferences and configuration
+// =============================================================================
+
+import React, { useState } from 'react';
+import { AppConfig, SecurityMode } from '../../shared/types';
+import './SettingsView.css';
+
+interface SettingsViewProps {
+  config: AppConfig;
+  onUpdate: (updates: Partial<AppConfig>) => void;
+  onClose: () => void;
+}
+
+const SettingsView: React.FC<SettingsViewProps> = ({ config, onUpdate, onClose }) => {
+  const [localConfig, setLocalConfig] = useState(config);
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [newApiKey, setNewApiKey] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  const handleSecurityModeChange = (mode: SecurityMode) => {
+    setLocalConfig(prev => ({ ...prev, securityMode: mode }));
+  };
+
+  const handleSave = () => {
+    onUpdate(localConfig);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
+  const handleApiKeyUpdate = () => {
+    if (newApiKey.trim() && newApiKey.startsWith('sk-ant-')) {
+      onUpdate({ apiKey: newApiKey });
+      setNewApiKey('');
+      setShowApiKey(false);
+    }
+  };
+
+  const handleClearApiKey = () => {
+    if (confirm('Are you sure you want to remove your API key?')) {
+      onUpdate({ apiKey: null });
+    }
+  };
+
+  return (
+    <div className="settings-view">
+      <div className="settings-header">
+        <button className="back-btn" onClick={onClose}>
+          ← Back
+        </button>
+        <h1>Settings</h1>
+      </div>
+
+      <div className="settings-content">
+        {/* Security Mode */}
+        <section className="settings-section">
+          <h2>Security Mode</h2>
+          <p className="section-description">
+            Control how the assistant executes system commands
+          </p>
+
+          <div className="security-options">
+            <label className={`security-option ${localConfig.securityMode === 'autonomous' ? 'active' : ''}`}>
+              <input
+                type="radio"
+                name="securityMode"
+                checked={localConfig.securityMode === 'autonomous'}
+                onChange={() => handleSecurityModeChange('autonomous')}
+              />
+              <div className="option-info">
+                <span className="option-title">🚀 Autonomous</span>
+                <span className="option-desc">Execute all commands without asking (logged)</span>
+              </div>
+            </label>
+
+            <label className={`security-option ${localConfig.securityMode === 'confirm-risky' ? 'active' : ''}`}>
+              <input
+                type="radio"
+                name="securityMode"
+                checked={localConfig.securityMode === 'confirm-risky'}
+                onChange={() => handleSecurityModeChange('confirm-risky')}
+              />
+              <div className="option-info">
+                <span className="option-title">⚖️ Balanced</span>
+                <span className="option-desc">Confirm risky commands (open, curl, etc.)</span>
+              </div>
+            </label>
+
+            <label className={`security-option ${localConfig.securityMode === 'confirm-all' ? 'active' : ''}`}>
+              <input
+                type="radio"
+                name="securityMode"
+                checked={localConfig.securityMode === 'confirm-all'}
+                onChange={() => handleSecurityModeChange('confirm-all')}
+              />
+              <div className="option-info">
+                <span className="option-title">🔒 Strict</span>
+                <span className="option-desc">Confirm every command before execution</span>
+              </div>
+            </label>
+          </div>
+        </section>
+
+        {/* API Key */}
+        <section className="settings-section">
+          <h2>API Key</h2>
+          <p className="section-description">
+            Your Anthropic API key for Claude access
+          </p>
+
+          {config.apiKey ? (
+            <div className="api-key-status">
+              <div className="key-display">
+                <span className="key-icon">🔑</span>
+                <span className="key-value">
+                  {showApiKey ? config.apiKey : '••••••••' + config.apiKey.slice(-8)}
+                </span>
+                <button 
+                  className="icon-btn"
+                  onClick={() => setShowApiKey(!showApiKey)}
+                >
+                  {showApiKey ? '👁️' : '👁️‍🗨️'}
+                </button>
+              </div>
+              <button className="danger-btn" onClick={handleClearApiKey}>
+                Remove Key
+              </button>
+            </div>
+          ) : (
+            <div className="api-key-input">
+              <input
+                type="password"
+                value={newApiKey}
+                onChange={(e) => setNewApiKey(e.target.value)}
+                placeholder="sk-ant-..."
+              />
+              <button 
+                className="primary-btn"
+                onClick={handleApiKeyUpdate}
+                disabled={!newApiKey.trim()}
+              >
+                Save Key
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* Keyboard Shortcut */}
+        <section className="settings-section">
+          <h2>Global Shortcut</h2>
+          <p className="section-description">
+            Keyboard shortcut to show/hide the assistant
+          </p>
+          
+          <div className="shortcut-display">
+            <kbd>{config.globalHotkey.replace('CommandOrControl', '⌘/Ctrl')}</kbd>
+            <span className="shortcut-note">Restart app to change</span>
+          </div>
+        </section>
+
+        {/* File Creation */}
+        <section className="settings-section">
+          <h2>File Creation</h2>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={localConfig.autoOpenCreatedFiles}
+              onChange={(e) => setLocalConfig(prev => ({
+                ...prev,
+                autoOpenCreatedFiles: e.target.checked
+              }))}
+            />
+            Auto-open files after creation
+          </label>
+        </section>
+
+        {/* Theme */}
+        <section className="settings-section">
+          <h2>Appearance</h2>
+          <div className="theme-options">
+            <button 
+              className={`theme-btn ${localConfig.theme === 'dark' ? 'active' : ''}`}
+              onClick={() => setLocalConfig(prev => ({ ...prev, theme: 'dark' }))}
+            >
+              🌙 Dark
+            </button>
+            <button 
+              className={`theme-btn ${localConfig.theme === 'light' ? 'active' : ''}`}
+              onClick={() => setLocalConfig(prev => ({ ...prev, theme: 'light' }))}
+              disabled
+            >
+              ☀️ Light (soon)
+            </button>
+            <button 
+              className={`theme-btn ${localConfig.theme === 'system' ? 'active' : ''}`}
+              onClick={() => setLocalConfig(prev => ({ ...prev, theme: 'system' }))}
+              disabled
+            >
+              💻 System (soon)
+            </button>
+          </div>
+        </section>
+
+        {/* About */}
+        <section className="settings-section">
+          <h2>About</h2>
+          <div className="about-info">
+            <p><strong>Gio Assistant</strong> v1.0.0</p>
+            <p>Built by <a href="https://ruiztechservices.com" target="_blank" rel="noopener">ruizTechServices LLC</a></p>
+            <p className="copyright">© 2024 Luis Giovanni Ruiz</p>
+          </div>
+        </section>
+      </div>
+
+      {/* Save Button */}
+      <div className="settings-footer">
+        <button className="save-btn" onClick={handleSave}>
+          {saved ? '✓ Saved!' : 'Save Changes'}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export default SettingsView;
