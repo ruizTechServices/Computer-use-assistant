@@ -1,5 +1,5 @@
 // =============================================================================
-// CHAT MODAL COMPONENT - gio-assistant
+// CHAT MODAL COMPONENT - nucleus-bot
 // Main chat interface
 // =============================================================================
 
@@ -187,7 +187,7 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
           </button>
         </div>
         
-        <span className="header-title">Gio Assistant</span>
+        <span className="header-title">Nucleus Bot</span>
         
         <div className="header-right no-drag">
           <button 

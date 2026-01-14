@@ -1,5 +1,5 @@
 // =============================================================================
-// FILESYSTEM SERVICE - gio-assistant
+// FILESYSTEM SERVICE - nucleus-bot
 // Manages chat history storage in hierarchical markdown files
 // =============================================================================
 

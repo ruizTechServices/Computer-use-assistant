@@ -1,5 +1,5 @@
 {
-  "name": "gio-assistant",
+  "name": "nucleus-bot",
   "version": "1.0.0",
   "description": "AI Desktop Assistant with filesystem-based chat history",
   "main": ".webpack/main",

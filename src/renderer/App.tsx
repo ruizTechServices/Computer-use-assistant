@@ -1,5 +1,5 @@
 // =============================================================================
-// APP COMPONENT - gio-assistant
+// APP COMPONENT - nucleus-bot
 // Main application component with view routing
 // =============================================================================
 

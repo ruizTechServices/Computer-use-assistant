@@ -1,5 +1,5 @@
 // =============================================================================
-// TYPING INDICATOR COMPONENT - gio-assistant
+// TYPING INDICATOR COMPONENT - nucleus-bot
 // Shows when assistant is thinking/responding
 // =============================================================================
 

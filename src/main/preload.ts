@@ -1,5 +1,5 @@
 // =============================================================================
-// PRELOAD SCRIPT - gio-assistant
+// PRELOAD SCRIPT - nucleus-bot
 // Exposes secure IPC channels to renderer
 // =============================================================================
 

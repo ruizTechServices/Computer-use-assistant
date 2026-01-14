@@ -1,5 +1,5 @@
 // =============================================================================
-// SHARED CONSTANTS - gio-assistant
+// SHARED CONSTANTS - nucleus-bot
 // =============================================================================
 
 import * as path from 'path';
@@ -9,7 +9,7 @@ import * as os from 'os';
 // Paths
 // -----------------------------------------------------------------------------
 
-export const APP_NAME = 'gio-assistant';
+export const APP_NAME = 'nucleus-bot';
 export const BASE_PATH = path.join(os.homedir(), `.${APP_NAME}`);
 export const CHATS_PATH = path.join(BASE_PATH, 'chats');
 export const INDEX_PATH = path.join(BASE_PATH, 'index');
@@ -95,7 +95,7 @@ export const CLAUDE_MODEL = 'claude-sonnet-4-20250514';
 export const MAX_TOKENS = 4096;
 
 // Subscription API (placeholder - implement your own backend)
-export const SUBSCRIPTION_API_URL = 'https://api.ruiztechservices.com/gio-assistant';
+export const SUBSCRIPTION_API_URL = 'https://api.ruiztechservices.com/nucleus-bot';
 
 // -----------------------------------------------------------------------------
 // UI Constants

@@ -1,5 +1,5 @@
 // =============================================================================
-// BASH SERVICE - gio-assistant
+// BASH SERVICE - nucleus-bot
 // Executes bash commands with security validation and logging
 // =============================================================================
 

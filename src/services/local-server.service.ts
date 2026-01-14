@@ -1,5 +1,5 @@
 // =============================================================================
-// LOCAL SERVER SERVICE - gio-assistant
+// LOCAL SERVER SERVICE - nucleus-bot
 // Serves pretty HTML versions of conversations
 // =============================================================================
 
@@ -137,7 +137,7 @@ class LocalServerService {
       return `
         <div class="message ${isUser ? 'user' : 'assistant'}">
           <div class="message-header">
-            <span class="role">${isUser ? 'You' : 'Gio Assistant'}</span>
+            <span class="role">${isUser ? 'You' : 'Nucleus Bot'}</span>
           </div>
           <div class="message-content">${contentHtml}</div>
         </div>
@@ -150,7 +150,7 @@ class LocalServerService {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${this.escapeHtml(frontmatter.title)} - Gio Assistant</title>
+  <title>${this.escapeHtml(frontmatter.title)} - Nucleus Bot</title>
   <style>
     ${this.getStyles()}
   </style>
@@ -201,7 +201,7 @@ class LocalServerService {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Conversations - Gio Assistant</title>
+  <title>Conversations - Nucleus Bot</title>
   <style>
     ${this.getStyles()}
   </style>
@@ -209,7 +209,7 @@ class LocalServerService {
 <body>
   <div class="container">
     <header>
-      <h1>Gio Assistant</h1>
+      <h1>Nucleus Bot</h1>
       <p class="subtitle">Your conversation history</p>
     </header>
     
@@ -231,7 +231,7 @@ class LocalServerService {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Error - Gio Assistant</title>
+  <title>Error - Nucleus Bot</title>
   <style>${this.getStyles()}</style>
 </head>
 <body>

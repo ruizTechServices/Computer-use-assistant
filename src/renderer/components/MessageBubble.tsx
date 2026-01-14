@@ -1,5 +1,5 @@
 // =============================================================================
-// MESSAGE BUBBLE COMPONENT - gio-assistant
+// MESSAGE BUBBLE COMPONENT - nucleus-bot
 // Individual chat message display
 // =============================================================================
 

@@ -1,5 +1,5 @@
 // =============================================================================
-// SETTINGS VIEW COMPONENT - gio-assistant
+// SETTINGS VIEW COMPONENT - nucleus-bot
 // User preferences and configuration
 // =============================================================================
 
@@ -206,7 +206,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ config, onUpdate, onClose }
         <section className="settings-section">
           <h2>About</h2>
           <div className="about-info">
-            <p><strong>Gio Assistant</strong> v1.0.0</p>
+            <p><strong>Nucleus Bot</strong> v1.0.0</p>
             <p>Built by <a href="https://ruiztechservices.com" target="_blank" rel="noopener">ruizTechServices LLC</a></p>
             <p className="copyright">© 2024 Luis Giovanni Ruiz</p>
           </div>

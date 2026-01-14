@@ -1,8 +1,8 @@
-# Gio Assistant
+# Nucleus Bot
 
 A desktop AI assistant powered by Claude with filesystem-based chat history and agentic capabilities.
 
-![Gio Assistant](./docs/screenshot.png)
+![Nucleus Bot](./docs/screenshot.png)
 
 ## Features
 
@@ -26,8 +26,8 @@ A desktop AI assistant powered by Claude with filesystem-based chat history and 
 
 ```bash
 # Clone the repository
-git clone https://github.com/ruiztechservices/gio-assistant.git
-cd gio-assistant
+git clone https://github.com/ruiztechservices/nucleus-bot.git
+cd nucleus-bot
 
 # Install dependencies
 npm install
@@ -72,10 +72,10 @@ Configure in Settings:
 
 ### Chat History
 
-Conversations are stored at `~/.gio-assistant/chats/` in hierarchical structure:
+Conversations are stored at `~/.nucleus-bot/chats/` in hierarchical structure:
 
 ```
-~/.gio-assistant/
+~/.nucleus-bot/
 ├── config.json
 ├── chats/
 │   └── 2025/
@@ -109,7 +109,7 @@ The assistant can:
 
 ## Configuration
 
-Configuration is stored at `~/.gio-assistant/config.json`:
+Configuration is stored at `~/.nucleus-bot/config.json`:
 
 ```json
 {
@@ -220,7 +220,7 @@ To implement:
 ### Commands not executing
 
 - Check security mode in Settings
-- Review bash execution logs at `~/.gio-assistant/logs/`
+- Review bash execution logs at `~/.nucleus-bot/logs/`
 - Ensure commands are in the allowed list
 
 ## License
@@ -235,4 +235,4 @@ Powered by [Claude](https://anthropic.com) from Anthropic.
 
 ---
 
-**Mantra**: You do not need more time, you need more effort. Keep Going, Gio. 💪
+**Mantra**: You do not need more time, you need more effort. Keep going.

@@ -12,16 +12,16 @@ const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
     icon: './assets/icon',
-    name: 'Gio Assistant',
-    executableName: 'gio-assistant',
-    appBundleId: 'com.ruiztechservices.gio-assistant',
+    name: 'Nucleus Bot',
+    executableName: 'nucleus-bot',
+    appBundleId: 'com.ruiztechservices.nucleus-bot',
     appCategoryType: 'public.app-category.productivity',
     osxSign: {},
   },
   rebuildConfig: {},
   makers: [
     new MakerSquirrel({
-      name: 'gio_assistant',
+      name: 'nucleus_bot',
       setupIcon: './assets/icon.ico',
     }),
     new MakerZIP({}, ['darwin']),

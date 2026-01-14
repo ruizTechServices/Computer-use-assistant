@@ -1,5 +1,5 @@
 // =============================================================================
-// TRAY MODULE - gio-assistant
+// TRAY MODULE - nucleus-bot
 // System tray icon and menu
 // =============================================================================
 
@@ -51,7 +51,7 @@ export function createTray(toggleWindow: () => void): Tray {
     },
   ]);
 
-  tray.setToolTip('Gio Assistant');
+  tray.setToolTip('Nucleus Bot');
   tray.setContextMenu(contextMenu);
 
   // Click to toggle window

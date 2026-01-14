@@ -1,5 +1,5 @@
 // =============================================================================
-// SERVICES INDEX - gio-assistant
+// SERVICES INDEX - nucleus-bot
 // Export all services from a single entry point
 // =============================================================================
 

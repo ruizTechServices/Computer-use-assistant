@@ -1,9 +1,10 @@
 // =============================================================================
-// CONFIG SERVICE - gio-assistant
+// CONFIG SERVICE - nucleus-bot
 // Handles application configuration and persistence
 // =============================================================================
 
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { 
   AppConfig, 
@@ -33,6 +34,8 @@ class ConfigService {
   async initialize(): Promise<void> {
     if (this.initialized) return;
 
+    this.migrateLegacyData();
+
     // Ensure directory structure exists
     this.ensureDirectories();
 
@@ -53,6 +56,23 @@ class ConfigService {
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
+    }
+  }
+
+  private migrateLegacyData(): void {
+    const legacyBasePath = path.join(os.homedir(), '.gio-assistant');
+    if (!fs.existsSync(legacyBasePath)) {
+      return;
+    }
+
+    if (fs.existsSync(BASE_PATH)) {
+      return;
+    }
+
+    try {
+      fs.renameSync(legacyBasePath, BASE_PATH);
+    } catch (error) {
+      console.warn('Failed to migrate legacy data folder:', error);
     }
   }
 

@@ -1,5 +1,5 @@
 // =============================================================================
-// SETUP VIEW COMPONENT - gio-assistant
+// SETUP VIEW COMPONENT - nucleus-bot
 // First-run setup for API key or subscription
 // =============================================================================
 
@@ -58,7 +58,7 @@ const SetupView: React.FC<SetupViewProps> = ({ onComplete }) => {
         {/* Logo/Header */}
         <div className="setup-header">
           <div className="setup-logo">🤖</div>
-          <h1>Gio Assistant</h1>
+          <h1>Nucleus Bot</h1>
           <p className="setup-subtitle">Your AI-powered desktop companion</p>
         </div>
 
@@ -152,7 +152,7 @@ const SetupView: React.FC<SetupViewProps> = ({ onComplete }) => {
               ← Back
             </button>
 
-            <h2>Subscribe to Gio Assistant</h2>
+            <h2>Subscribe to Nucleus Bot</h2>
             
             <div className="plan-details">
               <div className="plan-header">

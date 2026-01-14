@@ -1,5 +1,5 @@
 // =============================================================================
-// CLAUDE API SERVICE - gio-assistant
+// CLAUDE API SERVICE - nucleus-bot
 // Handles communication with Claude API including tool use
 // =============================================================================
 
@@ -270,7 +270,7 @@ Returns matching snippets with context.`,
     const homeDir = os.homedir();
     const desktopPath = path.join(homeDir, 'Desktop');
     
-    return `You are Gio's desktop assistant running on their Windows PC. You have direct access to the filesystem and can execute commands.
+    return `You are Nucleus Bot, a desktop assistant running on the user's Windows PC. You have direct access to the filesystem and can execute commands.
 
 ## Available Tools
 
