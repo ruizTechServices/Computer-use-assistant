@@ -169,8 +169,7 @@ export const OPENAI_MODELS = [
   { id: 'gpt-4o-mini', name: 'GPT-4o Mini', provider: 'openai' as const },
   { id: 'gpt-4-turbo', name: 'GPT-4 Turbo', provider: 'openai' as const },
   { id: 'gpt-4', name: 'GPT-4', provider: 'openai' as const },
-  { id: 'o1', name: 'o1', provider: 'openai' as const },
-  { id: 'o1-mini', name: 'o1 Mini', provider: 'openai' as const },
+  { id: 'gpt-3.5-turbo', name: 'GPT-3.5 Turbo', provider: 'openai' as const },
 ];
 
 // -----------------------------------------------------------------------------

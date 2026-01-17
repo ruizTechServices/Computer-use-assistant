@@ -283,6 +283,22 @@ const SettingsView: React.FC<SettingsViewProps> = ({ config, onUpdate, onClose }
             <p className="copyright">© 2024 Luis Giovanni Ruiz</p>
           </div>
         </section>
+
+        {/* Support */}
+        <section className="settings-section">
+          <h2>Support</h2>
+          <div className="support-info">
+            <p>Having issues or concerns?</p>
+            <a 
+              href="https://www.luis-ruiz.com/contact"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="support-link"
+            >
+              📧 Contact Support
+            </a>
+          </div>
+        </section>
       </div>
 
       {/* Save Button */}

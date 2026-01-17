@@ -341,7 +341,9 @@ Returns matching snippets with context.`,
 
       // Execute tools and collect results
       for (const toolCall of assistantMessage.tool_calls) {
-        const result = await this.executeSingleTool(toolCall, conversationId);
+        // Skip non-function tool calls
+        if (toolCall.type !== 'function') continue;
+        const result = await this.executeSingleTool(toolCall as { id: string; type: 'function'; function: { name: string; arguments: string } }, conversationId);
         allToolCalls.push(result.toolCall);
 
         // Add tool result
@@ -436,7 +438,7 @@ Returns matching snippets with context.`,
   // ---------------------------------------------------------------------------
 
   private async executeSingleTool(
-    toolCall: OpenAI.Chat.Completions.ChatCompletionMessageToolCall,
+    toolCall: { id: string; type: 'function'; function: { name: string; arguments: string } },
     conversationId: string
   ): Promise<{ output: string; toolCall: ToolCall }> {
     const input = JSON.parse(toolCall.function.arguments) as Record<string, unknown>;
