@@ -17,6 +17,10 @@ export interface AppConfig {
   startOnBoot: boolean;
   showInDock: boolean;
   autoOpenCreatedFiles: boolean;
+  allowScreenCapture: boolean;
+  screenCaptureBlurDefault: boolean;
+  screenCaptureSaveToFileDefault: boolean;
+  screenCaptureConsentAt: string | null;
 }
 
 export type SecurityMode = 'autonomous' | 'confirm-risky' | 'confirm-all';

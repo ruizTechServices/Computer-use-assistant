@@ -31,6 +31,10 @@ export const DEFAULT_CONFIG = {
   startOnBoot: false,
   showInDock: false,
   autoOpenCreatedFiles: false,
+  allowScreenCapture: false,
+  screenCaptureBlurDefault: false,
+  screenCaptureSaveToFileDefault: false,
+  screenCaptureConsentAt: null,
 };
 
 // -----------------------------------------------------------------------------
@@ -139,6 +143,7 @@ export const DEFAULT_CLAUDE_MODEL = {
 
 // Available Claude models
 export const CLAUDE_MODELS = [
+  { id: 'claude-opus-4-5-20251101', name: 'Claude Opus 4.5', provider: 'claude' as const },
   { id: 'claude-sonnet-4-20250514', name: 'Claude Sonnet 4', provider: 'claude' as const },
   { id: 'claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet', provider: 'claude' as const },
   { id: 'claude-3-5-haiku-20241022', name: 'Claude 3.5 Haiku', provider: 'claude' as const },

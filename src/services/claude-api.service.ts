@@ -18,6 +18,7 @@ import { CLAUDE_MODEL, MAX_TOKENS, CHATS_PATH } from '../shared/constants';
 import { configService } from './config.service';
 import { filesystemService } from './filesystem.service';
 import { bashService } from './bash.service';
+import { screenCaptureService, ScreenCaptureTarget } from './screen-capture.service';
 
 // Types for Anthropic SDK
 interface MessageParam {
@@ -63,6 +64,30 @@ class ClaudeAPIService {
 
   reinitializeClient(): void {
     this.client = null;
+  }
+
+  // Reduce oversized tool outputs before sending back to the model
+  private sanitizeToolResult(raw: string, maxLength: number = 4000): string {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (typeof parsed.base64 === 'string') {
+          parsed.base64 = `[omitted base64, length=${parsed.base64.length}]`;
+        }
+        const stringified = JSON.stringify(parsed);
+        if (stringified.length > maxLength) {
+          return stringified.slice(0, maxLength) + '...[truncated]';
+        }
+        return stringified;
+      }
+    } catch {
+      // fall through
+    }
+
+    if (raw.length > maxLength) {
+      return raw.slice(0, maxLength) + '...[truncated]';
+    }
+    return raw;
   }
 
   // ---------------------------------------------------------------------------
@@ -169,6 +194,30 @@ Returns matching snippets with context.`,
           required: ['path', 'content']
         }
       },
+      {
+        name: 'capture_screen',
+        description: `Capture a screenshot of the desktop or specific window. Returns base64 PNG for vision analysis. Requires user approval on first use.`,
+        input_schema: {
+          type: 'object',
+          properties: {
+            target: {
+              type: 'string',
+              description: "Screenshot target: 'desktop', 'active_window', or substring of a window title",
+              default: 'desktop',
+            },
+            save_to_file: {
+              type: 'boolean',
+              description: 'Save the screenshot to the temp directory and return the path',
+              default: false,
+            },
+            blur_sensitive: {
+              type: 'boolean',
+              description: 'Pixelate the screenshot to reduce sensitive details',
+              default: false,
+            },
+          },
+        },
+      },
     ];
   }
 
@@ -199,6 +248,9 @@ Returns matching snippets with context.`,
     
     messages.push({ role: 'user', content: userMessage });
 
+    // Trim history to stay within model context limits
+    const trimmedMessages = this.trimMessagesForContext(messages);
+
     // System prompt
     const systemPrompt = this.buildSystemPrompt();
 
@@ -208,7 +260,7 @@ Returns matching snippets with context.`,
       max_tokens: MAX_TOKENS,
       system: systemPrompt,
       tools: this.tools as Anthropic.Tool[],
-      messages: messages as Anthropic.MessageParam[],
+      messages: trimmedMessages as Anthropic.MessageParam[],
     });
 
     const allToolCalls: ToolCall[] = [];
@@ -219,13 +271,13 @@ Returns matching snippets with context.`,
       allToolCalls.push(...toolResults.toolCalls);
       
       // Add assistant's tool use to messages
-      messages.push({ 
+      trimmedMessages.push({ 
         role: 'assistant', 
         content: response.content as unknown as ContentBlock[]
       });
       
       // Add tool results
-      messages.push({ 
+      trimmedMessages.push({ 
         role: 'user', 
         content: toolResults.results as unknown as ContentBlock[]
       });
@@ -236,7 +288,7 @@ Returns matching snippets with context.`,
         max_tokens: MAX_TOKENS,
         system: systemPrompt,
         tools: this.tools as Anthropic.Tool[],
-        messages: messages as Anthropic.MessageParam[],
+        messages: this.trimMessagesForContext(trimmedMessages) as Anthropic.MessageParam[],
       });
     }
 
@@ -294,6 +346,12 @@ Returns matching snippets with context.`,
 
 5. **list_recent_chats** - Get recent conversation list
 
+6. **capture_screen** - Screenshot desktop or a window
+   - Targets: desktop | active_window | window title substring
+   - Returns base64 PNG; set save_to_file: true to keep a temp file path
+   - blur_sensitive: true to pixelate sensitive details
+   - First use requires user approval
+
 ## CRITICAL FILE CREATION RULES
 
 1. **USE write_file TOOL** for ALL file creation
@@ -320,6 +378,7 @@ Assistant: uses write_file with a unique Desktop filename
 - EXECUTE tasks, don't just describe them
 - Every file creation request = unique new file
 - Assume each request is NEW unless explicitly told to continue/update
+- Screen capture: request only when needed; first use requires consent
 
 ## Current Context
 - Date: ${new Date().toISOString()}
@@ -362,7 +421,7 @@ Assistant: uses write_file with a unique Desktop filename
         results.push({
           type: 'tool_result',
           tool_use_id: block.id,
-          content: result,
+          content: this.sanitizeToolResult(result),
         });
       }
     }
@@ -447,6 +506,50 @@ Assistant: uses write_file with a unique Desktop filename
         return message;
       }
 
+      case 'capture_screen': {
+        const config = configService.getConfig();
+        const target = ((input.target as string | undefined) || 'desktop') as ScreenCaptureTarget;
+        const saveToFile = (input.save_to_file as boolean | undefined) ?? config.screenCaptureSaveToFileDefault;
+        const blurSensitive = (input.blur_sensitive as boolean | undefined) ?? config.screenCaptureBlurDefault;
+
+        if (!config.allowScreenCapture) {
+          toolCall.requiresConfirmation = true;
+          toolCall.status = 'pending';
+          const approved = await this.requestToolConfirmation(toolCall, conversationId);
+          if (!approved) {
+            toolCall.status = 'rejected';
+            return 'Screen capture was cancelled by user.';
+          }
+          toolCall.status = 'approved';
+          await configService.saveConfig({
+            allowScreenCapture: true,
+            screenCaptureConsentAt: new Date().toISOString(),
+          });
+        }
+
+        const capture = await screenCaptureService.capture({
+          target,
+          saveToFile,
+          blurSensitive,
+        });
+
+        if (!capture.success || !capture.base64) {
+          toolCall.status = 'error';
+          return `Screen capture failed: ${capture.error || 'Unknown error'}`;
+        }
+
+        toolCall.status = 'completed';
+        return JSON.stringify({
+          target: capture.target,
+          width: capture.width,
+          height: capture.height,
+          blurred: blurSensitive,
+          saved_path: capture.path,
+          base64: `[omitted base64, length=${capture.base64.length}]`,
+          note: capture.message,
+        });
+      }
+
       default:
         return `Unknown tool: ${toolBlock.name}`;
     }
@@ -490,6 +593,66 @@ Assistant: uses write_file with a unique Desktop filename
       pending.resolve(approved);
       this.pendingToolConfirmations.delete(toolCallId);
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Context Management
+  // ---------------------------------------------------------------------------
+
+  private messageHasToolResult(msg: MessageParam): boolean {
+    if (typeof msg.content === 'string') return false;
+    return (msg.content as ContentBlock[]).some(block => block.type === 'tool_result');
+  }
+
+  private messageHasToolUse(msg: MessageParam): boolean {
+    if (typeof msg.content === 'string') return false;
+    return (msg.content as ContentBlock[]).some(block => block.type === 'tool_use');
+  }
+
+  // Roughly limit prompt to a safe token budget to avoid API max-context errors
+  private trimMessagesForContext(
+    messages: MessageParam[],
+    maxEstimatedTokens: number = 60000,
+    maxMessages: number = 50
+  ): MessageParam[] {
+    // Keep the newest messages first, always retaining the most recent user turn
+    const kept: MessageParam[] = [];
+    let tokens = 0;
+    let count = 0;
+    let mustIncludePrevToolUse = false;
+
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const msg = messages[i];
+      const contentStr = typeof msg.content === 'string'
+        ? msg.content
+        : JSON.stringify(msg.content);
+      const estimated = Math.max(1, Math.ceil(contentStr.length / 4));
+
+      const hasToolResult = this.messageHasToolResult(msg);
+      const hasToolUse = this.messageHasToolUse(msg);
+
+      // Force-keep the assistant tool_use immediately before a tool_result
+      const forceInclude = mustIncludePrevToolUse || hasToolResult;
+
+      if (!forceInclude && kept.length > 0 && (tokens + estimated > maxEstimatedTokens || count >= maxMessages)) {
+        break;
+      }
+
+      kept.push(msg);
+      tokens += estimated;
+      count += 1;
+
+      // If this message contained tool_result, ensure the previous message (the tool_use) is kept
+      if (hasToolResult) {
+        mustIncludePrevToolUse = true;
+      } else if (mustIncludePrevToolUse && hasToolUse) {
+        mustIncludePrevToolUse = false;
+      } else {
+        mustIncludePrevToolUse = false;
+      }
+    }
+
+    return kept.reverse();
   }
 }
 

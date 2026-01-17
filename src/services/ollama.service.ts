@@ -20,6 +20,7 @@ import {
 import { configService } from './config.service';
 import { filesystemService } from './filesystem.service';
 import { bashService } from './bash.service';
+import { screenCaptureService, ScreenCaptureTarget } from './screen-capture.service';
 
 // -----------------------------------------------------------------------------
 // Types for Ollama API
@@ -108,6 +109,29 @@ class OllamaService {
   // ---------------------------------------------------------------------------
   // Status & Model Management
   // ---------------------------------------------------------------------------
+
+  private sanitizeToolResult(raw: string, maxLength: number = 4000): string {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (typeof parsed.base64 === 'string') {
+          parsed.base64 = `[omitted base64, length=${parsed.base64.length}]`;
+        }
+        const stringified = JSON.stringify(parsed);
+        if (stringified.length > maxLength) {
+          return stringified.slice(0, maxLength) + '...[truncated]';
+        }
+        return stringified;
+      }
+    } catch {
+      // fall through
+    }
+
+    if (raw.length > maxLength) {
+      return raw.slice(0, maxLength) + '...[truncated]';
+    }
+    return raw;
+  }
 
   async checkStatus(): Promise<OllamaStatus> {
     try {
@@ -274,6 +298,30 @@ Returns matching snippets with context.`,
           required: ['path', 'content']
         }
       },
+      {
+        name: 'capture_screen',
+        description: `Capture a screenshot of the desktop or specific window. Returns base64 PNG for vision analysis. Requires user approval on first use.`,
+        input_schema: {
+          type: 'object',
+          properties: {
+            target: {
+              type: 'string',
+              description: "Screenshot target: 'desktop', 'active_window', or substring of a window title",
+              default: 'desktop',
+            },
+            save_to_file: {
+              type: 'boolean',
+              description: 'Save the screenshot to the temp directory and return the path',
+              default: false,
+            },
+            blur_sensitive: {
+              type: 'boolean',
+              description: 'Pixelate the screenshot to reduce sensitive details',
+              default: false,
+            },
+          },
+        },
+      },
     ];
   }
 
@@ -312,7 +360,7 @@ Returns matching snippets with context.`,
     const conversation = await filesystemService.loadConversation(conversationId);
 
     // Build messages array
-    const messages: OllamaChatMessage[] = [];
+    let messages: OllamaChatMessage[] = [];
 
     // Add system prompt
     messages.push({
@@ -332,6 +380,9 @@ Returns matching snippets with context.`,
 
     // Add new user message
     messages.push({ role: 'user', content: userMessage });
+
+    // Trim history to stay within context limits
+    messages = this.trimMessagesForContext(messages);
 
     const allToolCalls: ToolCall[] = [];
     const ollamaTools = this.convertToolsToOllamaFormat();
@@ -362,7 +413,11 @@ Returns matching snippets with context.`,
       }
 
       // Continue conversation
-      response = await this.callOllamaAPI(modelId, messages, ollamaTools);
+      response = await this.callOllamaAPI(
+        modelId,
+        this.trimMessagesForContext(messages),
+        ollamaTools
+      );
     }
 
     // Extract final response
@@ -452,11 +507,18 @@ Returns matching snippets with context.`,
 
 5. **list_recent_chats** - Get recent conversation list
 
+6. **capture_screen** - Screenshot desktop or a window
+   - Targets: desktop | active_window | window title substring
+   - Returns base64 PNG; set save_to_file: true to keep a temp file path
+   - blur_sensitive: true to pixelate sensitive details
+   - First use requires user approval
+
 ## Behavior Guidelines
 
 - Be concise and action-oriented
 - EXECUTE tasks, don't just describe them
 - Use tools when you need to interact with the filesystem or system
+- Screen capture: request only when needed; first use requires consent
 
 ## Current Context
 - Date: ${new Date().toISOString()}
@@ -568,13 +630,64 @@ Returns matching snippets with context.`,
         break;
       }
 
+      case 'capture_screen': {
+        const config = configService.getConfig();
+        const target = ((input.target as string | undefined) || 'desktop') as ScreenCaptureTarget;
+        const saveToFile = (input.save_to_file as boolean | undefined) ?? config.screenCaptureSaveToFileDefault;
+        const blurSensitive = (input.blur_sensitive as boolean | undefined) ?? config.screenCaptureBlurDefault;
+
+        if (!config.allowScreenCapture) {
+          tc.requiresConfirmation = true;
+          tc.status = 'pending';
+
+          const approved = await this.requestToolConfirmation(tc, conversationId);
+          if (!approved) {
+            tc.status = 'rejected';
+            output = 'Screen capture was cancelled by user.';
+            break;
+          }
+
+          tc.status = 'approved';
+          await configService.saveConfig({
+            allowScreenCapture: true,
+            screenCaptureConsentAt: new Date().toISOString(),
+          });
+        }
+
+        const capture = await screenCaptureService.capture({
+          target,
+          saveToFile,
+          blurSensitive,
+        });
+
+        if (!capture.success || !capture.base64) {
+          tc.status = 'error';
+          output = `Screen capture failed: ${capture.error || 'Unknown error'}`;
+          break;
+        }
+
+        tc.status = 'completed';
+        output = JSON.stringify({
+          target: capture.target,
+          width: capture.width,
+          height: capture.height,
+          blurred: blurSensitive,
+          saved_path: capture.path,
+          base64: `[omitted base64, length=${capture.base64.length}]`,
+          note: capture.message,
+        });
+        break;
+      }
+
       default:
         output = `Unknown tool: ${toolCall.function.name}`;
         tc.status = 'error';
     }
 
     tc.output = output;
-    return { output, toolCall: tc };
+    const sanitized = this.sanitizeToolResult(output);
+    tc.output = sanitized;
+    return { output: sanitized, toolCall: tc };
   }
 
   // ---------------------------------------------------------------------------
@@ -610,6 +723,66 @@ Returns matching snippets with context.`,
       pending.resolve(approved);
       this.pendingToolConfirmations.delete(toolCallId);
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Context Management
+  // ---------------------------------------------------------------------------
+
+  private messageHasToolRole(msg: OllamaChatMessage): boolean {
+    return msg.role === 'tool';
+  }
+
+  private messageHasToolCalls(msg: OllamaChatMessage): boolean {
+    return Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0;
+  }
+
+  private trimMessagesForContext(
+    messages: OllamaChatMessage[],
+    maxEstimatedTokens: number = 60000,
+    maxMessages: number = 50
+  ): OllamaChatMessage[] {
+    if (messages.length === 0) return messages;
+
+    const first = messages[0];
+    const isSystem = first.role === 'system';
+    const body = isSystem ? messages.slice(1) : messages.slice();
+
+    const kept: OllamaChatMessage[] = [];
+    let tokens = 0;
+    let count = 0;
+    let mustIncludePrevToolCall = false;
+    for (let i = body.length - 1; i >= 0; i--) {
+      const msg = body[i];
+      const contentStr = [
+        msg.content,
+        msg.tool_calls ? JSON.stringify(msg.tool_calls) : '',
+      ].join('');
+      const estimated = Math.max(1, Math.ceil(contentStr.length / 4));
+
+      const hasToolRole = this.messageHasToolRole(msg);
+      const hasToolCalls = this.messageHasToolCalls(msg);
+      const forceInclude = mustIncludePrevToolCall || hasToolRole;
+
+      if (!forceInclude && kept.length > 0 && (tokens + estimated > maxEstimatedTokens || count >= maxMessages)) {
+        break;
+      }
+
+      kept.push(msg);
+      tokens += estimated;
+      count += 1;
+
+      if (hasToolRole) {
+        mustIncludePrevToolCall = true;
+      } else if (mustIncludePrevToolCall && hasToolCalls) {
+        mustIncludePrevToolCall = false;
+      } else {
+        mustIncludePrevToolCall = false;
+      }
+    }
+
+    const trimmed = kept.reverse();
+    return isSystem ? [first, ...trimmed] : trimmed;
   }
 }
 
