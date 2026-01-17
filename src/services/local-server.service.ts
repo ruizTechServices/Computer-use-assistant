@@ -7,6 +7,7 @@ import express, { Application, Request, Response } from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
 import { marked } from 'marked';
+import sanitizeHtml from 'sanitize-html';
 import matter from 'gray-matter';
 import { Server } from 'http';
 import { LOCAL_SERVER_PORT, CHATS_PATH } from '../shared/constants';
@@ -132,14 +133,15 @@ class LocalServerService {
     
     const messagesHtml = messages.map(msg => {
       const isUser = msg.role === 'user';
-      const contentHtml = marked.parse(msg.content);
+      const contentHtml = marked.parse(msg.content, { async: false }) as string;
+      const sanitizedHtml = sanitizeViewerHtml(contentHtml);
       
       return `
         <div class="message ${isUser ? 'user' : 'assistant'}">
           <div class="message-header">
             <span class="role">${isUser ? 'You' : 'Nucleus Bot'}</span>
           </div>
-          <div class="message-content">${contentHtml}</div>
+          <div class="message-content">${sanitizedHtml}</div>
         </div>
       `;
     }).join('\n');
@@ -500,6 +502,22 @@ class LocalServerService {
     };
     return text.replace(/[&<>"']/g, m => map[m]);
   }
+}
+
+export function sanitizeViewerHtml(html: string): string {
+  return sanitizeHtml(html, {
+    allowedTags: sanitizeHtml.defaults.allowedTags.concat([
+      'img', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'span'
+    ]),
+    allowedAttributes: {
+      a: ['href', 'name', 'target', 'rel'],
+      img: ['src', 'alt', 'title'],
+      code: ['class'],
+      span: ['class'],
+    },
+    allowedSchemes: ['http', 'https', 'mailto'],
+    disallowedTagsMode: 'discard',
+  });
 }
 
 // Export singleton instance

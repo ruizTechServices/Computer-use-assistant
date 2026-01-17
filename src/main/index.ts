@@ -9,9 +9,10 @@ import { configService } from '../services/config.service';
 import { claudeAPIService } from '../services/claude-api.service';
 import { filesystemService } from '../services/filesystem.service';
 import { localServerService } from '../services/local-server.service';
+import { llmProviderService } from '../services/llm-provider.service';
 import { createTray } from './tray';
 import { IPC, WINDOW_WIDTH, WINDOW_HEIGHT } from '../shared/constants';
-import { ToolCall } from '../shared/types';
+import { ToolCall, ModelInfo } from '../shared/types';
 
 // Handle Squirrel events for Windows installer
 if (require('electron-squirrel-startup')) {
@@ -154,10 +155,10 @@ function positionWindowBottomRight(): void {
 // ---------------------------------------------------------------------------
 
 function setupIPCHandlers(): void {
-  // Send message to Claude
-  ipcMain.handle(IPC.SEND_MESSAGE, async (_event, message: string, conversationId: string) => {
+  // Send message to LLM (Claude or Ollama)
+  ipcMain.handle(IPC.SEND_MESSAGE, async (_event, message: string, conversationId: string, model?: ModelInfo) => {
     try {
-      const result = await claudeAPIService.sendMessage(message, conversationId);
+      const result = await llmProviderService.sendMessage(message, conversationId, model);
       return { success: true, ...result };
     } catch (error: unknown) {
       const err = error as Error;
@@ -216,8 +217,30 @@ function setupIPCHandlers(): void {
 
   // Tool confirmation response
   ipcMain.handle(IPC.TOOL_CONFIRM_RESPONSE, (_event, toolCallId: string, approved: boolean) => {
-    claudeAPIService.handleToolConfirmationResponse(toolCallId, approved);
+    llmProviderService.handleToolConfirmationResponse(toolCallId, approved);
     return { success: true };
+  });
+
+  // Get available models (Claude + Ollama)
+  ipcMain.handle(IPC.GET_AVAILABLE_MODELS, async () => {
+    try {
+      const models = await llmProviderService.getAvailableModels();
+      return { success: true, models };
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message, models: [] };
+    }
+  });
+
+  // Get Ollama status
+  ipcMain.handle(IPC.GET_OLLAMA_STATUS, async () => {
+    try {
+      const status = await llmProviderService.getOllamaStatus();
+      return { success: true, status };
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message };
+    }
   });
 
   // Open conversation in browser
@@ -251,10 +274,21 @@ function setupIPCHandlers(): void {
 
 // Setup tool confirmation callback
 function setupToolConfirmationHandler(): void {
-  claudeAPIService.onToolConfirmationNeeded = (toolCall: ToolCall, conversationId: string) => {
+  llmProviderService.setToolConfirmationHandler((toolCall: ToolCall, conversationId: string) => {
     // Send to renderer for user confirmation
     mainWindow?.webContents.send(IPC.TOOL_CONFIRM_REQUEST, { toolCall, conversationId });
-  };
+  });
+}
+
+// Setup Ollama status change notifications
+function setupOllamaStatusNotifications(): void {
+  llmProviderService.onOllamaStatusChange((status) => {
+    // Notify renderer of Ollama status changes
+    mainWindow?.webContents.send('ollama-status-change', status);
+  });
+
+  // Start polling for Ollama status
+  llmProviderService.startStatusPolling();
 }
 
 // ---------------------------------------------------------------------------
@@ -272,6 +306,7 @@ async function initializeApp(): Promise<void> {
   // Setup IPC
   setupIPCHandlers();
   setupToolConfirmationHandler();
+  setupOllamaStatusNotifications();
 
   // Create tray
   createTray(toggleMainWindow);

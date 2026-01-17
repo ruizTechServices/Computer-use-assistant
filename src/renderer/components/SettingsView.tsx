@@ -100,6 +100,18 @@ const SettingsView: React.FC<SettingsViewProps> = ({ config, onUpdate, onClose }
               </div>
             </label>
           </div>
+
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={localConfig.allowBlockedCommandsWithConfirmation}
+              onChange={(e) => setLocalConfig(prev => ({
+                ...prev,
+                allowBlockedCommandsWithConfirmation: e.target.checked
+              }))}
+            />
+            Allow blocked commands after confirmation
+          </label>
         </section>
 
         {/* API Key */}

@@ -6,7 +6,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import MessageBubble from './MessageBubble';
 import TypingIndicator from './TypingIndicator';
-import { Message, ToolCall } from '../../shared/types';
+import ModelSelector from './ModelSelector';
+import { Message, ToolCall, ModelInfo, OllamaStatus } from '../../shared/types';
 import './ChatModal.css';
 
 interface ChatModalProps {
@@ -24,7 +25,12 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
     title: string;
     updated: string;
   }>>([]);
-  
+
+  // Model selection state
+  const [availableModels, setAvailableModels] = useState<ModelInfo[]>([]);
+  const [selectedModel, setSelectedModel] = useState<ModelInfo | null>(null);
+  const [ollamaStatus, setOllamaStatus] = useState<OllamaStatus | null>(null);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -38,6 +44,54 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
     };
     initConversation();
   }, []);
+
+  // Fetch available models on mount
+  useEffect(() => {
+    const fetchModels = async () => {
+      const result = await window.electronAPI.getAvailableModels();
+      if (result.success && result.models) {
+        setAvailableModels(result.models);
+        // Set default model if not already selected
+        if (!selectedModel && result.models.length > 0) {
+          // Default to first Claude model
+          const defaultModel = result.models.find(m => m.provider === 'claude') || result.models[0];
+          setSelectedModel(defaultModel);
+        }
+      }
+    };
+    fetchModels();
+
+    // Also fetch initial Ollama status
+    const fetchOllamaStatus = async () => {
+      const result = await window.electronAPI.getOllamaStatus();
+      if (result.success && result.status) {
+        setOllamaStatus(result.status);
+      }
+    };
+    fetchOllamaStatus();
+  }, []);
+
+  // Listen for Ollama status changes
+  useEffect(() => {
+    window.electronAPI.onOllamaStatusChange((status) => {
+      setOllamaStatus(status);
+      // Refresh model list when Ollama status changes
+      const fetchModels = async () => {
+        const result = await window.electronAPI.getAvailableModels();
+        if (result.success && result.models) {
+          setAvailableModels(result.models);
+          // If selected model is Ollama and Ollama is no longer available, switch to Claude
+          if (selectedModel?.provider === 'ollama' && !status.available) {
+            const claudeModel = result.models.find(m => m.provider === 'claude');
+            if (claudeModel) {
+              setSelectedModel(claudeModel);
+            }
+          }
+        }
+      };
+      fetchModels();
+    });
+  }, [selectedModel]);
 
   // Auto-scroll to bottom
   useEffect(() => {
@@ -79,8 +133,13 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
     setMessages(prev => [...prev, userMsgObj]);
 
     try {
-      const result = await window.electronAPI.sendMessage(userMessage, conversationId);
-      
+      // Pass selected model to sendMessage
+      const result = await window.electronAPI.sendMessage(
+        userMessage,
+        conversationId,
+        selectedModel || undefined
+      );
+
       if (result.success && result.response) {
         const assistantMsg: Message = {
           id: (Date.now() + 1).toString(),
@@ -88,6 +147,7 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
           content: result.response,
           timestamp: new Date().toISOString(),
           toolCalls: result.toolCalls,
+          model: result.model,
         };
         setMessages(prev => [...prev, assistantMsg]);
       } else {
@@ -171,14 +231,14 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
       {/* Header */}
       <div className="chat-header drag-region">
         <div className="header-left no-drag">
-          <button 
+          <button
             className="icon-btn"
             onClick={toggleHistory}
             title="History"
           >
             <HistoryIcon />
           </button>
-          <button 
+          <button
             className="icon-btn"
             onClick={handleNewConversation}
             title="New Chat"
@@ -186,9 +246,17 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
             <PlusIcon />
           </button>
         </div>
-        
-        <span className="header-title">Nucleus Bot</span>
-        
+
+        <div className="header-center no-drag">
+          <ModelSelector
+            models={availableModels}
+            selectedModel={selectedModel}
+            ollamaStatus={ollamaStatus}
+            onSelect={setSelectedModel}
+            disabled={isLoading}
+          />
+        </div>
+
         <div className="header-right no-drag">
           <button 
             className="icon-btn"

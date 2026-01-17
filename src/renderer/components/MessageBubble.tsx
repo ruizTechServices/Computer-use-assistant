@@ -4,6 +4,7 @@
 // =============================================================================
 
 import React from 'react';
+import DOMPurify from 'dompurify';
 import { Message } from '../../shared/types';
 import './MessageBubble.css';
 
@@ -34,7 +35,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
     // Convert line breaks
     formatted = formatted.replace(/\n/g, '<br>');
     
-    return formatted;
+    return DOMPurify.sanitize(formatted);
   };
 
   return (

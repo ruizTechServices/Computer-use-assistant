@@ -16,7 +16,6 @@ import {
   ToolCall 
 } from '../shared/types';
 import { CHATS_PATH, INDEX_PATH } from '../shared/constants';
-import { bashService } from './bash.service';
 
 class FilesystemService {
   private indexPath: string;
@@ -254,7 +253,7 @@ class FilesystemService {
   }
 
   // ---------------------------------------------------------------------------
-  // Search (using bash/grep)
+  // Search
   // ---------------------------------------------------------------------------
 
   async searchConversations(query: string, dateRange?: string): Promise<string> {
@@ -268,34 +267,74 @@ class FilesystemService {
       }
     }
 
-    // Use grep to search
-    const command = `grep -ril "${query.replace(/"/g, '\\"')}" "${searchPath}" 2>/dev/null || true`;
-    const result = await bashService.execute(command, undefined, true);
+    const snippets = await this.searchConversationsInPath(searchPath, query, 5);
 
-    if (!result.success || !result.output.trim()) {
+    if (snippets.length === 0) {
       return 'No matching conversations found.';
     }
 
-    const files = result.output.trim().split('\n').filter(Boolean);
-    const snippets: Array<{ file: string; title: string; snippet: string }> = [];
+    return JSON.stringify(snippets, null, 2);
+  }
 
-    for (const file of files.slice(0, 5)) {
+  private async searchConversationsInPath(
+    searchPath: string,
+    query: string,
+    maxResults: number
+  ): Promise<Array<{ file: string; title: string; snippet: string }>> {
+    const lowerQuery = query.toLowerCase();
+    const matches: Array<{ file: string; title: string; snippet: string }> = [];
+    const stack: string[] = [searchPath];
+
+    while (stack.length > 0 && matches.length < maxResults) {
+      const currentPath = stack.pop();
+      if (!currentPath) {
+        continue;
+      }
+
+      let entries: fs.Dirent[];
       try {
-        const content = fs.readFileSync(file, 'utf-8');
-        const parsed = matter(content);
-        const snippet = this.extractRelevantSnippet(parsed.content, query);
-        
-        snippets.push({
-          file,
-          title: parsed.data.title || 'Untitled',
-          snippet,
-        });
+        entries = await fs.promises.readdir(currentPath, { withFileTypes: true });
       } catch {
-        // Skip files that can't be read
+        continue;
+      }
+
+      for (const entry of entries) {
+        if (matches.length >= maxResults) {
+          break;
+        }
+
+        const entryPath = path.join(currentPath, entry.name);
+
+        if (entry.isDirectory()) {
+          stack.push(entryPath);
+          continue;
+        }
+
+        if (!entry.isFile() || !entry.name.endsWith('.md')) {
+          continue;
+        }
+
+        try {
+          const content = await fs.promises.readFile(entryPath, 'utf-8');
+          if (!content.toLowerCase().includes(lowerQuery)) {
+            continue;
+          }
+
+          const parsed = matter(content);
+          const snippet = this.extractRelevantSnippet(parsed.content, query);
+
+          matches.push({
+            file: entryPath,
+            title: parsed.data.title || 'Untitled',
+            snippet,
+          });
+        } catch {
+          // Skip files that can't be read
+        }
       }
     }
 
-    return JSON.stringify(snippets, null, 2);
+    return matches;
   }
 
   private getDateRangePath(dateRange: string): string | null {

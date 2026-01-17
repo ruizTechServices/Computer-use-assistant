@@ -27,6 +27,14 @@
   gap: var(--space-xs);
 }
 
+.header-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  max-width: 200px;
+}
+
 .header-title {
   font-size: var(--text-sm);
   font-weight: 600;

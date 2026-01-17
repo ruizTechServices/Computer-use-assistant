@@ -5,13 +5,13 @@
 
 import { contextBridge, ipcRenderer } from 'electron';
 import { IPC } from '../shared/ipc-channels';
-import { AppConfig, ToolCall } from '../shared/types';
+import { AppConfig, ToolCall, ModelInfo, OllamaStatus } from '../shared/types';
 
 // Expose protected methods to renderer
 contextBridge.exposeInMainWorld('electronAPI', {
   // Messages
-  sendMessage: (message: string, conversationId: string) => 
-    ipcRenderer.invoke(IPC.SEND_MESSAGE, message, conversationId),
+  sendMessage: (message: string, conversationId: string, model?: ModelInfo) =>
+    ipcRenderer.invoke(IPC.SEND_MESSAGE, message, conversationId, model),
   
   // Conversations
   newConversation: () => 
@@ -43,25 +43,37 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke(IPC.OPEN_IN_BROWSER, conversationId),
   
   // Window controls
-  toggleWindow: () => 
+  toggleWindow: () =>
     ipcRenderer.send(IPC.TOGGLE_WINDOW),
-  
-  hideWindow: () => 
+
+  hideWindow: () =>
     ipcRenderer.send(IPC.HIDE_WINDOW),
-  
-  showSetup: () => 
+
+  showSetup: () =>
     ipcRenderer.send(IPC.SHOW_SETUP),
+
+  // LLM Provider
+  getAvailableModels: () =>
+    ipcRenderer.invoke(IPC.GET_AVAILABLE_MODELS),
+
+  getOllamaStatus: () =>
+    ipcRenderer.invoke(IPC.GET_OLLAMA_STATUS),
+
+  onOllamaStatusChange: (callback: (status: OllamaStatus) => void) => {
+    ipcRenderer.on('ollama-status-change', (_event, status) => callback(status));
+  },
 });
 
 // Type declaration for renderer
 declare global {
   interface Window {
     electronAPI: {
-      sendMessage: (message: string, conversationId: string) => Promise<{
+      sendMessage: (message: string, conversationId: string, model?: ModelInfo) => Promise<{
         success: boolean;
         response?: string;
         toolCalls?: ToolCall[];
         conversationId?: string;
+        model?: ModelInfo;
         error?: string;
       }>;
       newConversation: () => Promise<{ success: boolean; id?: string; path?: string; error?: string }>;
@@ -75,6 +87,10 @@ declare global {
       toggleWindow: () => void;
       hideWindow: () => void;
       showSetup: () => void;
+      // LLM Provider
+      getAvailableModels: () => Promise<{ success: boolean; models?: ModelInfo[]; error?: string }>;
+      getOllamaStatus: () => Promise<{ success: boolean; status?: OllamaStatus; error?: string }>;
+      onOllamaStatusChange: (callback: (status: OllamaStatus) => void) => void;
     };
   }
 }

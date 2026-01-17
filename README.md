@@ -117,6 +117,7 @@ Configuration is stored at `~/.nucleus-bot/config.json`:
   "subscriptionActive": false,
   "subscriptionTier": null,
   "securityMode": "confirm-risky",
+  "allowBlockedCommandsWithConfirmation": false,
   "theme": "dark",
   "globalHotkey": "CommandOrControl+Shift+Space",
   "startOnBoot": false,

@@ -381,20 +381,25 @@ Assistant: uses write_file with a unique Desktop filename
       case 'bash': {
         const command = input.command as string;
         const cwd = input.working_directory as string | undefined;
-        
-        // Check if confirmation is needed
-        if (bashService.wouldRequireConfirmation(command)) {
+
+        const validation = bashService.validateCommand(command);
+        if (!validation.valid) {
+          toolCall.status = 'rejected';
+          return `Error: ${validation.reason || 'Command blocked by security policy'}`;
+        }
+
+        if (validation.requiresConfirmation) {
           toolCall.requiresConfirmation = true;
           toolCall.status = 'pending';
-          
+
           // Request confirmation from user
           const approved = await this.requestToolConfirmation(toolCall, conversationId);
-          
+
           if (!approved) {
             toolCall.status = 'rejected';
             return 'Command execution was cancelled by user.';
           }
-          
+
           toolCall.status = 'approved';
         }
 

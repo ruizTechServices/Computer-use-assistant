@@ -23,7 +23,7 @@ export const rendererConfig: Configuration = {
   module: {
     rules: rendererRules,
   },
-  plugins,
+  plugins: [], // Temporarily disable plugins to test if ForkTsChecker is causing the hang
   resolve: {
     extensions: ['.js', '.ts', '.jsx', '.tsx', '.css'],
   },

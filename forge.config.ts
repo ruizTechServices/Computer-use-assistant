@@ -40,6 +40,14 @@ const config: ForgeConfig = {
   plugins: [
     new WebpackPlugin({
       mainConfig,
+      loggerPort: Number.parseInt(process.env.FORGE_LOGGER_PORT || '9000', 10),
+      port: Number.parseInt(process.env.FORGE_DEV_SERVER_PORT || '3000', 10),
+      devServer: {
+        port: Number.parseInt(process.env.FORGE_DEV_SERVER_PORT || '3000', 10),
+        host: '127.0.0.1',
+        hot: true,
+        historyApiFallback: true,
+      },
       devContentSecurityPolicy: "default-src 'self' 'unsafe-inline' data:; script-src 'self' 'unsafe-eval' 'unsafe-inline' data:",
       renderer: {
         config: rendererConfig,

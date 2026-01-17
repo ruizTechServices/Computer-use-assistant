@@ -37,6 +37,15 @@ class BashService {
     // Check for blocked patterns first
     for (const pattern of BLOCKED_PATTERNS) {
       if (pattern.test(trimmedCommand)) {
+        if (configService.getConfig().allowBlockedCommandsWithConfirmation) {
+          return {
+            valid: true,
+            requiresConfirmation: true,
+            reason: `Command contains blocked pattern: ${pattern}`,
+            riskLevel: 'high',
+          };
+        }
+
         return {
           valid: false,
           requiresConfirmation: false,
@@ -51,6 +60,15 @@ class BashService {
 
     // Check if completely blocked
     if (BLOCKED_COMMANDS.includes(baseCommand)) {
+      if (configService.getConfig().allowBlockedCommandsWithConfirmation) {
+        return {
+          valid: true,
+          requiresConfirmation: true,
+          reason: `Command '${baseCommand}' is blocked by default and requires confirmation`,
+          riskLevel: 'high',
+        };
+      }
+
       return {
         valid: false,
         requiresConfirmation: false,

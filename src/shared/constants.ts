@@ -25,6 +25,7 @@ export const DEFAULT_CONFIG = {
   subscriptionActive: false,
   subscriptionTier: null,
   securityMode: 'confirm-risky' as const,
+  allowBlockedCommandsWithConfirmation: false,
   theme: 'system' as const,
   globalHotkey: 'CommandOrControl+Shift+Space',
   startOnBoot: false,
@@ -47,6 +48,13 @@ export const SAFE_COMMANDS = [
   // Windows equivalents
   'dir',    // Windows equivalent of ls
   'type',   // Windows equivalent of cat
+  'cd',
+  'cls',
+  'ver',
+  'where',
+  'whoami',
+  'hostname',
+  'systeminfo',
 ];
 
 // Commands that require confirmation in 'confirm-risky' mode
@@ -63,6 +71,14 @@ export const MODERATE_RISK_COMMANDS = [
   'brew', 'apt', 'yum',          // System packages
   'git',                         // Version control
   'docker', 'docker-compose',    // Containers
+  // Windows-specific moderate risk
+  'copy', 'xcopy', 'robocopy',
+  'move', 'rename', 'del', 'erase',
+  'rmdir', 'rd', 'mkdir',
+  'attrib', 'icacls', 'takeown',
+  'tasklist', 'taskkill',
+  'sc', 'schtasks', 'net',
+  'powershell', 'pwsh',
 ];
 
 // Commands that are ALWAYS blocked regardless of mode
@@ -74,6 +90,10 @@ export const BLOCKED_COMMANDS = [
   ':(){ :|:& };:',               // Fork bomb
   'shutdown', 'reboot', 'halt',  // System control
   'passwd',                      // Password changes
+  // Windows-specific high-risk commands
+  'format', 'diskpart', 'bcdedit',
+  'reg', 'regedit', 'cipher',
+  'sfc', 'dism', 'wmic',
 ];
 
 // Patterns that indicate dangerous operations
@@ -85,6 +105,11 @@ export const BLOCKED_PATTERNS = [
   /eval\s+/i,                   // Eval commands
   /`.*`/,                       // Backtick execution
   /\$\(.*\)/,                   // Command substitution
+  /del\s+\/[qsf]*\s*[a-z]:\\/i, // Windows delete on drive root
+  /rmdir\s+\/[sq]*\s*[a-z]:\\/i,// Windows rmdir on drive root
+  /rd\s+\/[sq]*\s*[a-z]:\\/i,   // Windows rd on drive root
+  /format\s+[a-z]:/i,           // Windows format drive
+  /diskpart/i,                  // Disk partitioning
 ];
 
 // -----------------------------------------------------------------------------
@@ -96,6 +121,28 @@ export const MAX_TOKENS = 4096;
 
 // Subscription API (placeholder - implement your own backend)
 export const SUBSCRIPTION_API_URL = 'https://api.ruiztechservices.com/nucleus-bot';
+
+// -----------------------------------------------------------------------------
+// Ollama Configuration
+// -----------------------------------------------------------------------------
+
+export const OLLAMA_BASE_URL = 'http://localhost:11434';
+export const OLLAMA_STATUS_CHECK_INTERVAL = 30000; // 30 seconds
+export const OLLAMA_REQUEST_TIMEOUT = 120000; // 2 minutes for slow models
+
+// Default model configurations
+export const DEFAULT_CLAUDE_MODEL = {
+  id: CLAUDE_MODEL,
+  name: 'Claude Sonnet 4',
+  provider: 'claude' as const,
+};
+
+// Available Claude models
+export const CLAUDE_MODELS = [
+  { id: 'claude-sonnet-4-20250514', name: 'Claude Sonnet 4', provider: 'claude' as const },
+  { id: 'claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet', provider: 'claude' as const },
+  { id: 'claude-3-5-haiku-20241022', name: 'Claude 3.5 Haiku', provider: 'claude' as const },
+];
 
 // -----------------------------------------------------------------------------
 // UI Constants
@@ -124,4 +171,7 @@ export const IPC = {
   SHOW_SETUP: 'show-setup',
   STREAM_CHUNK: 'stream-chunk',
   STREAM_END: 'stream-end',
+  // LLM Provider channels
+  GET_AVAILABLE_MODELS: 'get-available-models',
+  GET_OLLAMA_STATUS: 'get-ollama-status',
 } as const;

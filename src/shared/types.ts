@@ -11,6 +11,7 @@ export interface AppConfig {
   subscriptionActive: boolean;
   subscriptionTier: 'free' | 'basic' | 'pro' | null;
   securityMode: SecurityMode;
+  allowBlockedCommandsWithConfirmation: boolean;
   theme: 'light' | 'dark' | 'system';
   globalHotkey: string;
   startOnBoot: boolean;
@@ -27,6 +28,38 @@ export interface UserPreferences {
 }
 
 // -----------------------------------------------------------------------------
+// LLM Provider Types
+// -----------------------------------------------------------------------------
+
+export type LLMProviderType = 'claude' | 'ollama';
+
+export interface ModelInfo {
+  id: string;
+  name: string;
+  provider: LLMProviderType;
+}
+
+export interface OllamaModel {
+  name: string;
+  modified_at: string;
+  size: number;
+  digest: string;
+  details?: {
+    format: string;
+    family: string;
+    parameter_size: string;
+    quantization_level: string;
+  };
+}
+
+export interface OllamaStatus {
+  available: boolean;
+  models: ModelInfo[];
+  lastChecked: string;
+  error?: string;
+}
+
+// -----------------------------------------------------------------------------
 // Message & Conversation Types
 // -----------------------------------------------------------------------------
 
@@ -36,6 +69,7 @@ export interface Message {
   content: string;
   timestamp: string;
   toolCalls?: ToolCall[];
+  model?: ModelInfo;
 }
 
 export interface ToolCall {
@@ -115,8 +149,8 @@ export interface BashExecutionResult {
 
 export type IPCChannels = {
   // Messages
-  'send-message': { message: string; conversationId: string };
-  'send-message-response': { response: string; conversationId: string; toolCalls?: ToolCall[] };
+  'send-message': { message: string; conversationId: string; model?: ModelInfo };
+  'send-message-response': { response: string; conversationId: string; toolCalls?: ToolCall[]; model?: ModelInfo };
   
   // Conversations
   'new-conversation': void;
@@ -143,6 +177,12 @@ export type IPCChannels = {
   'toggle-window': void;
   'hide-window': void;
   'show-setup': void;
+
+  // LLM Provider
+  'get-available-models': void;
+  'get-available-models-response': { models: ModelInfo[] };
+  'get-ollama-status': void;
+  'get-ollama-status-response': OllamaStatus;
 };
 
 // -----------------------------------------------------------------------------
