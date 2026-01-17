@@ -313,6 +313,9 @@ async function initializeApp(): Promise<void> {
   console.log('[DEBUG] Tray created');
 
   // Register global shortcut
+  if (!app.isReady()) {
+    await app.whenReady();
+  }
   const hotkey = configService.getConfig().globalHotkey;
   const registered = globalShortcut.register(hotkey, toggleMainWindow);
   if (!registered) {
