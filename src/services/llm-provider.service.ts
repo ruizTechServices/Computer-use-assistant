@@ -4,9 +4,10 @@
 // =============================================================================
 
 import { ModelInfo, OllamaStatus, ToolCall } from '../shared/types';
-import { CLAUDE_MODELS, DEFAULT_CLAUDE_MODEL, OLLAMA_STATUS_CHECK_INTERVAL } from '../shared/constants';
+import { CLAUDE_MODELS, OPENAI_MODELS, DEFAULT_CLAUDE_MODEL, OLLAMA_STATUS_CHECK_INTERVAL } from '../shared/constants';
 import { claudeAPIService } from './claude-api.service';
 import { ollamaService } from './ollama.service';
+import { openaiService } from './openai.service';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -54,12 +55,14 @@ class LLMProviderService {
   ): void {
     claudeAPIService.onToolConfirmationNeeded = handler;
     ollamaService.onToolConfirmationNeeded = handler;
+    openaiService.onToolConfirmationNeeded = handler;
   }
 
   handleToolConfirmationResponse(toolCallId: string, approved: boolean): void {
-    // Route to both services - only one will have the pending confirmation
+    // Route to all services - only one will have the pending confirmation
     claudeAPIService.handleToolConfirmationResponse(toolCallId, approved);
     ollamaService.handleToolConfirmationResponse(toolCallId, approved);
+    openaiService.handleToolConfirmationResponse(toolCallId, approved);
   }
 
   // ---------------------------------------------------------------------------
@@ -72,12 +75,18 @@ class LLMProviderService {
     // Always add Claude models
     models.push(...CLAUDE_MODELS);
 
+    // Add OpenAI models if configured
+    const openaiModels = openaiService.getModels();
+    if (openaiModels.length > 0) {
+      models.push(...openaiModels);
+    }
+
     // Add Ollama models if available
     try {
       const ollamaModels = await ollamaService.getModels();
       models.push(...ollamaModels);
     } catch (error) {
-      // Ollama not available, just continue with Claude models
+      // Ollama not available, just continue with other models
       console.log('Ollama not available:', error);
     }
 
@@ -158,6 +167,17 @@ class LLMProviderService {
         ...result,
         model: selectedModel,
       };
+    } else if (selectedModel.provider === 'openai') {
+      // Use OpenAI
+      const result = await openaiService.sendMessage(
+        userMessage,
+        conversationId,
+        selectedModel.id
+      );
+      return {
+        ...result,
+        model: selectedModel,
+      };
     } else {
       // Use Claude (default)
       const result = await claudeAPIService.sendMessage(
@@ -177,6 +197,10 @@ class LLMProviderService {
 
   reinitializeClaudeClient(): void {
     claudeAPIService.reinitializeClient();
+  }
+
+  reinitializeOpenAIClient(): void {
+    openaiService.reinitializeClient();
   }
 }
 

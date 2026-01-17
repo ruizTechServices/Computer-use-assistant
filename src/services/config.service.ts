@@ -139,6 +139,28 @@ class ConfigService {
   }
 
   // ---------------------------------------------------------------------------
+  // OpenAI API Key Management
+  // ---------------------------------------------------------------------------
+
+  hasOpenAIApiKey(): boolean {
+    return Boolean(this.config.openaiApiKey);
+  }
+
+  setOpenAIApiKey(apiKey: string): void {
+    this.config.openaiApiKey = apiKey;
+    this.saveConfig();
+  }
+
+  getOpenAIApiKey(): string | null {
+    return this.config.openaiApiKey;
+  }
+
+  clearOpenAIApiKey(): void {
+    this.config.openaiApiKey = null;
+    this.saveConfig();
+  }
+
+  // ---------------------------------------------------------------------------
   // Security Mode
   // ---------------------------------------------------------------------------
 

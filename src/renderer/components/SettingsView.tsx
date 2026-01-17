@@ -16,7 +16,9 @@ interface SettingsViewProps {
 const SettingsView: React.FC<SettingsViewProps> = ({ config, onUpdate, onClose }) => {
   const [localConfig, setLocalConfig] = useState(config);
   const [showApiKey, setShowApiKey] = useState(false);
+  const [showOpenAIApiKey, setShowOpenAIApiKey] = useState(false);
   const [newApiKey, setNewApiKey] = useState('');
+  const [newOpenAIApiKey, setNewOpenAIApiKey] = useState('');
   const [saved, setSaved] = useState(false);
 
   const handleSecurityModeChange = (mode: SecurityMode) => {
@@ -40,6 +42,20 @@ const SettingsView: React.FC<SettingsViewProps> = ({ config, onUpdate, onClose }
   const handleClearApiKey = () => {
     if (confirm('Are you sure you want to remove your API key?')) {
       onUpdate({ apiKey: null });
+    }
+  };
+
+  const handleOpenAIApiKeyUpdate = () => {
+    if (newOpenAIApiKey.trim() && newOpenAIApiKey.startsWith('sk-')) {
+      onUpdate({ openaiApiKey: newOpenAIApiKey });
+      setNewOpenAIApiKey('');
+      setShowOpenAIApiKey(false);
+    }
+  };
+
+  const handleClearOpenAIApiKey = () => {
+    if (confirm('Are you sure you want to remove your OpenAI API key?')) {
+      onUpdate({ openaiApiKey: null });
     }
   };
 
@@ -151,6 +167,50 @@ const SettingsView: React.FC<SettingsViewProps> = ({ config, onUpdate, onClose }
                 className="primary-btn"
                 onClick={handleApiKeyUpdate}
                 disabled={!newApiKey.trim()}
+              >
+                Save Key
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* OpenAI API Key */}
+        <section className="settings-section">
+          <h2>OpenAI API Key</h2>
+          <p className="section-description">
+            Your OpenAI API key for GPT-4o and other models
+          </p>
+
+          {config.openaiApiKey ? (
+            <div className="api-key-status">
+              <div className="key-display">
+                <span className="key-icon">🔑</span>
+                <span className="key-value">
+                  {showOpenAIApiKey ? config.openaiApiKey : '••••••••' + config.openaiApiKey.slice(-8)}
+                </span>
+                <button 
+                  className="icon-btn"
+                  onClick={() => setShowOpenAIApiKey(!showOpenAIApiKey)}
+                >
+                  {showOpenAIApiKey ? '👁️' : '👁️‍🗨️'}
+                </button>
+              </div>
+              <button className="danger-btn" onClick={handleClearOpenAIApiKey}>
+                Remove Key
+              </button>
+            </div>
+          ) : (
+            <div className="api-key-input">
+              <input
+                type="password"
+                value={newOpenAIApiKey}
+                onChange={(e) => setNewOpenAIApiKey(e.target.value)}
+                placeholder="sk-..."
+              />
+              <button 
+                className="primary-btn"
+                onClick={handleOpenAIApiKeyUpdate}
+                disabled={!newOpenAIApiKey.trim()}
               >
                 Save Key
               </button>

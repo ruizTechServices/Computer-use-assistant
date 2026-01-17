@@ -8,6 +8,7 @@
 
 export interface AppConfig {
   apiKey: string | null;
+  openaiApiKey: string | null;
   subscriptionActive: boolean;
   subscriptionTier: 'free' | 'basic' | 'pro' | null;
   securityMode: SecurityMode;
@@ -35,7 +36,7 @@ export interface UserPreferences {
 // LLM Provider Types
 // -----------------------------------------------------------------------------
 
-export type LLMProviderType = 'claude' | 'ollama';
+export type LLMProviderType = 'claude' | 'openai' | 'ollama';
 
 export interface ModelInfo {
   id: string;

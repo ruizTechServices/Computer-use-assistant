@@ -22,6 +22,7 @@ export const CONFIG_PATH = path.join(BASE_PATH, 'config.json');
 
 export const DEFAULT_CONFIG = {
   apiKey: null,
+  openaiApiKey: null,
   subscriptionActive: false,
   subscriptionTier: null,
   securityMode: 'confirm-risky' as const,
@@ -147,6 +148,29 @@ export const CLAUDE_MODELS = [
   { id: 'claude-sonnet-4-20250514', name: 'Claude Sonnet 4', provider: 'claude' as const },
   { id: 'claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet', provider: 'claude' as const },
   { id: 'claude-3-5-haiku-20241022', name: 'Claude 3.5 Haiku', provider: 'claude' as const },
+];
+
+// -----------------------------------------------------------------------------
+// OpenAI Configuration
+// -----------------------------------------------------------------------------
+
+export const OPENAI_REQUEST_TIMEOUT = 120000; // 2 minutes
+
+// Default OpenAI model
+export const DEFAULT_OPENAI_MODEL = {
+  id: 'gpt-4o',
+  name: 'GPT-4o',
+  provider: 'openai' as const,
+};
+
+// Available OpenAI models
+export const OPENAI_MODELS = [
+  { id: 'gpt-4o', name: 'GPT-4o', provider: 'openai' as const },
+  { id: 'gpt-4o-mini', name: 'GPT-4o Mini', provider: 'openai' as const },
+  { id: 'gpt-4-turbo', name: 'GPT-4 Turbo', provider: 'openai' as const },
+  { id: 'gpt-4', name: 'GPT-4', provider: 'openai' as const },
+  { id: 'o1', name: 'o1', provider: 'openai' as const },
+  { id: 'o1-mini', name: 'o1 Mini', provider: 'openai' as const },
 ];
 
 // -----------------------------------------------------------------------------
