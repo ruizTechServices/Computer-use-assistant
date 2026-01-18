@@ -61,8 +61,8 @@ function createMainWindow(): void {
     console.log('[DEBUG] Main window ready-to-show fired');
     mainWindow?.show();
     mainWindow?.focus();
-    // Open DevTools to debug renderer
-    mainWindow?.webContents.openDevTools();
+    // Open DevTools to debug renderer (uncomment if needed)
+    // mainWindow?.webContents.openDevTools();
   });
   
   // Fallback: force show after timeout if ready-to-show doesn't fire
