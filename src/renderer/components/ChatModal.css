@@ -116,13 +116,15 @@
 
 .history-item {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
   padding: var(--space-sm);
   border-radius: var(--radius-sm);
   text-align: left;
   transition: background var(--transition-fast);
+  cursor: pointer;
 }
 
 .history-item:hover {
@@ -131,6 +133,13 @@
 
 .history-item.active {
   background: var(--accent-muted);
+}
+
+.history-item-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
 }
 
 .history-title {
@@ -145,6 +154,31 @@
 .history-date {
   font-size: var(--text-xs);
   color: var(--text-muted);
+}
+
+.history-delete-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--transition-fast), color var(--transition-fast), background var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.history-item:hover .history-delete-btn {
+  opacity: 1;
+}
+
+.history-delete-btn:hover {
+  color: var(--error);
+  background: var(--bg-elevated);
 }
 
 .history-empty {

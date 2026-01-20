@@ -252,6 +252,34 @@ class FilesystemService {
     return sorted.slice(0, limit);
   }
 
+  async deleteConversation(conversationId: string): Promise<boolean> {
+    const indexEntry = await this.findInIndex(conversationId);
+    if (!indexEntry) {
+      return false;
+    }
+
+    try {
+      // Delete the markdown file
+      if (fs.existsSync(indexEntry.path)) {
+        fs.unlinkSync(indexEntry.path);
+      }
+
+      // Remove from index
+      await this.removeFromIndex(conversationId);
+
+      return true;
+    } catch (error) {
+      console.error('Failed to delete conversation:', error);
+      return false;
+    }
+  }
+
+  private async removeFromIndex(conversationId: string): Promise<void> {
+    const index = await this.loadIndex();
+    const filtered = index.filter(e => e.id !== conversationId);
+    await this.saveIndex(filtered);
+  }
+
   // ---------------------------------------------------------------------------
   // Search
   // ---------------------------------------------------------------------------

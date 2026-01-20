@@ -4,6 +4,7 @@ export const IPC = {
   NEW_CONVERSATION: 'new-conversation',
   LOAD_CONVERSATION: 'load-conversation',
   LIST_CONVERSATIONS: 'list-conversations',
+  DELETE_CONVERSATION: 'delete-conversation',
   GET_CONFIG: 'get-config',
   SAVE_CONFIG: 'save-config',
   TOOL_CONFIRM_REQUEST: 'tool-confirmation-request',

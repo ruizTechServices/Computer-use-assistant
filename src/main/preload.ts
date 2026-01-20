@@ -23,6 +23,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   listConversations: (limit?: number) => 
     ipcRenderer.invoke(IPC.LIST_CONVERSATIONS, limit),
   
+  deleteConversation: (conversationId: string) => 
+    ipcRenderer.invoke(IPC.DELETE_CONVERSATION, conversationId),
+  
   // Configuration
   getConfig: () => 
     ipcRenderer.invoke(IPC.GET_CONFIG),
@@ -79,6 +82,7 @@ declare global {
       newConversation: () => Promise<{ success: boolean; id?: string; path?: string; error?: string }>;
       loadConversation: (conversationId: string) => Promise<{ success: boolean; conversation?: unknown; error?: string }>;
       listConversations: (limit?: number) => Promise<{ success: boolean; conversations?: unknown[]; error?: string }>;
+      deleteConversation: (conversationId: string) => Promise<{ success: boolean; error?: string }>;
       getConfig: () => Promise<AppConfig>;
       saveConfig: (updates: Partial<AppConfig>) => Promise<{ success: boolean; error?: string }>;
       onToolConfirmationRequest: (callback: (data: { toolCall: ToolCall; conversationId: string }) => void) => void;

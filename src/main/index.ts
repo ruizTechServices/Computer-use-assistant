@@ -199,6 +199,17 @@ function setupIPCHandlers(): void {
     }
   });
 
+  // Delete conversation
+  ipcMain.handle(IPC.DELETE_CONVERSATION, async (_event, conversationId: string) => {
+    try {
+      const success = await filesystemService.deleteConversation(conversationId);
+      return { success };
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message };
+    }
+  });
+
   // Get config
   ipcMain.handle(IPC.GET_CONFIG, () => {
     return configService.getConfig();
