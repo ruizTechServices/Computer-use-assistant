@@ -1,26 +1,28 @@
 # Nucleus Bot
 
-A desktop AI assistant powered by Claude with filesystem-based chat history and agentic capabilities.
-
-![Nucleus Bot](./docs/screenshot.png)
+A desktop AI assistant powered by multiple LLM providers (Claude, OpenAI, Ollama) with filesystem-based chat history and agentic capabilities.
 
 ## Features
 
-- **🤖 Claude-Powered AI** - Uses Claude API for intelligent conversations
+- **🤖 Multi-Provider LLM Support** - Claude (Anthropic), OpenAI (GPT-4), and local Ollama models
 - **📁 Filesystem-Based History** - Chat history stored as searchable markdown files
-- **⚡ Agentic Capabilities** - Can execute bash commands, search files, open apps
+- **⚡ Agentic Capabilities** - Execute bash/PowerShell commands, read/write files, capture screenshots
 - **🔒 Hybrid Security** - Configurable security modes (autonomous, balanced, strict)
 - **🌐 Browser Viewer** - View conversations in a beautifully rendered HTML format
-- **⌨️ Global Hotkey** - Quick access with Cmd+Shift+Space (or Ctrl+Shift+Space)
-- **💳 Monetization Ready** - BYOK or subscription options
+- **⌨️ Global Hotkey** - Quick access with `Ctrl+Shift+Space` (or `Cmd+Shift+Space` on macOS)
+- **�️ System Tray** - Runs in background with tray icon
+- **📸 Screen Capture** - Screenshot desktop or specific windows with optional blur
 
 ## Installation
 
 ### Prerequisites
 
-- Node.js 18+ 
-- npm or yarn
-- Anthropic API key (get one at [console.anthropic.com](https://console.anthropic.com))
+- Node.js 18+
+- npm
+- API key from one of:
+  - [Anthropic](https://console.anthropic.com) (Claude)
+  - [OpenAI](https://platform.openai.com) (GPT-4)
+  - [Ollama](https://ollama.ai) running locally (free, no API key needed)
 
 ### Setup
 
@@ -45,20 +47,24 @@ npm run make
 # Output will be in ./out/make/
 ```
 
+Supported platforms:
+- **Windows** - Squirrel installer (.exe)
+- **macOS** - DMG and ZIP
+- **Linux** - DEB and RPM packages
+
 ## Usage
 
 ### First Run
 
 1. Launch the app
-2. Choose "Use Your API Key" or "Subscribe"
-3. Enter your Anthropic API key
-4. Start chatting!
+2. Enter your API key (Anthropic or OpenAI)
+3. Start chatting!
 
 ### Keyboard Shortcuts
 
 | Shortcut | Action |
 |----------|--------|
-| `Cmd/Ctrl + Shift + Space` | Toggle assistant window |
+| `Ctrl/Cmd + Shift + Space` | Toggle assistant window |
 | `Enter` | Send message |
 | `Escape` | Hide window |
 
@@ -66,24 +72,26 @@ npm run make
 
 Configure in Settings:
 
-- **🚀 Autonomous** - Execute all commands without asking (logged)
-- **⚖️ Balanced** - Confirm risky commands (open, curl, etc.)
-- **🔒 Strict** - Confirm every command before execution
+| Mode | Behavior |
+|------|----------|
+| **🚀 Autonomous** | Execute all commands without asking (logged) |
+| **⚖️ Balanced** | Confirm risky commands (open, curl, file ops) |
+| **🔒 Strict** | Confirm every command before execution |
 
 ### Chat History
 
-Conversations are stored at `~/.nucleus-bot/chats/` in hierarchical structure:
+Conversations are stored at `~/.nucleus-bot/` in hierarchical structure:
 
 ```
 ~/.nucleus-bot/
-├── config.json
+├── config.json           # App configuration
 ├── chats/
-│   └── 2025/
-│       └── 01/
-│           └── 12/
-│               └── open-terminal-a1b2c3.md
+│   └── YYYY/
+│       └── MM/
+│           └── DD/
+│               └── conversation-title-uuid.md
 ├── index/
-│   └── chat-index.json
+│   └── chat-index.json   # Searchable index
 └── logs/
     └── bash-executions.log
 ```
@@ -92,19 +100,41 @@ Conversations are stored at `~/.nucleus-bot/chats/` in hierarchical structure:
 
 The assistant can:
 
-1. **Execute bash commands** - `ls`, `cat`, `grep`, `find`, `open`, etc.
+1. **Execute commands** - Bash (macOS/Linux) or PowerShell (Windows)
 2. **Read files** - Any file within your home directory
-3. **Search chat history** - Find past conversations by keyword
-4. **List recent chats** - See your conversation history
+3. **Write files** - Create/overwrite files (defaults to Desktop)
+4. **Search chat history** - Find past conversations by keyword
+5. **List recent chats** - See your conversation history
+6. **Capture screen** - Screenshot desktop or specific windows
+
+### Supported Models
+
+**Claude (Anthropic)**
+- Claude Opus 4.5
+- Claude Sonnet 4 (default)
+- Claude 3.5 Sonnet
+- Claude 3.5 Haiku
+
+**OpenAI**
+- GPT-4o
+- GPT-4o Mini
+- GPT-4 Turbo
+- GPT-4
+- GPT-3.5 Turbo
+
+**Ollama (Local)**
+- Any model installed via `ollama pull`
+- Requires Ollama running (`ollama serve`)
 
 ### Example Commands
 
 ```
-"Open Terminal"
+"Open Notepad"
 "Search my chat history for 'project ideas'"
 "What files are in my Downloads folder?"
 "Read my .bashrc file"
-"What did we talk about yesterday?"
+"Write a summary to a file on my Desktop"
+"Take a screenshot of my desktop"
 ```
 
 ## Configuration
@@ -114,14 +144,19 @@ Configuration is stored at `~/.nucleus-bot/config.json`:
 ```json
 {
   "apiKey": "sk-ant-...",
+  "openaiApiKey": "sk-...",
   "subscriptionActive": false,
   "subscriptionTier": null,
   "securityMode": "confirm-risky",
   "allowBlockedCommandsWithConfirmation": false,
-  "theme": "dark",
+  "theme": "system",
   "globalHotkey": "CommandOrControl+Shift+Space",
   "startOnBoot": false,
-  "showInDock": false
+  "showInDock": false,
+  "autoOpenCreatedFiles": false,
+  "allowScreenCapture": false,
+  "screenCaptureBlurDefault": false,
+  "screenCaptureSaveToFileDefault": false
 }
 ```
 
@@ -131,28 +166,40 @@ Configuration is stored at `~/.nucleus-bot/config.json`:
 
 ```
 src/
-├── main/           # Electron main process
-│   ├── index.ts    # Entry point
-│   ├── preload.ts  # IPC bridge
-│   └── tray.ts     # System tray
-├── renderer/       # React UI
-│   ├── components/ # React components
-│   ├── hooks/      # Custom hooks
-│   └── styles/     # CSS styles
-├── services/       # Business logic
-│   ├── claude-api.service.ts
-│   ├── filesystem.service.ts
-│   ├── bash.service.ts
-│   ├── config.service.ts
-│   └── local-server.service.ts
-└── shared/         # Shared types & constants
-    ├── types.ts
-    └── constants.ts
+├── main/               # Electron main process
+│   ├── index.ts        # Entry point, window management, IPC
+│   ├── preload.ts      # IPC bridge (contextBridge)
+│   └── tray.ts         # System tray
+├── renderer/           # React UI
+│   ├── components/
+│   │   ├── ChatModal.tsx       # Main chat interface
+│   │   ├── MessageBubble.tsx   # Message display
+│   │   ├── ModelSelector.tsx   # LLM model picker
+│   │   ├── SettingsView.tsx    # Settings panel
+│   │   ├── SetupView.tsx       # Initial setup wizard
+│   │   └── TypingIndicator.tsx # Loading animation
+│   ├── hooks/          # Custom React hooks
+│   ├── styles/         # CSS styles
+│   ├── App.tsx         # Root component
+│   └── index.tsx       # Renderer entry
+├── services/           # Business logic
+│   ├── claude-api.service.ts     # Claude API integration
+│   ├── openai.service.ts         # OpenAI API integration
+│   ├── ollama.service.ts         # Ollama local LLM
+│   ├── llm-provider.service.ts   # Unified LLM router
+│   ├── filesystem.service.ts     # Chat storage & indexing
+│   ├── bash.service.ts           # Command execution
+│   ├── config.service.ts         # Configuration management
+│   ├── local-server.service.ts   # HTML viewer server
+│   └── screen-capture.service.ts # Screenshot functionality
+└── shared/             # Shared types & constants
+    ├── types.ts        # TypeScript interfaces
+    └── constants.ts    # App constants, security rules
 ```
 
 ### Adding New Tools
 
-1. Add tool definition in `claude-api.service.ts`:
+1. Add tool definition in the service file (e.g., `claude-api.service.ts`):
 
 ```typescript
 {
@@ -177,6 +224,8 @@ case 'my_tool': {
 }
 ```
 
+3. Add the same tool to `ollama.service.ts` and `openai.service.ts` for multi-provider support.
+
 ### Running Tests
 
 ```bash
@@ -189,40 +238,57 @@ npm test
 npm run lint
 ```
 
-## Monetization (Future)
+### Tech Stack
 
-The app includes placeholder infrastructure for subscription monetization:
+- **Electron** 39.x with Electron Forge
+- **React** 18.x
+- **TypeScript** 5.x
+- **Webpack** (via Electron Forge plugin)
+- **Vitest** for testing
 
-1. **Stripe Integration** - Payment processing
-2. **API Proxy** - Managed API key for subscribers
-3. **Usage Tracking** - Message limits per tier
+## Security
 
-To implement:
+### Command Classification
 
-1. Set up Stripe account
-2. Create subscription products
-3. Implement webhook handlers
-4. Deploy API proxy server
+Commands are classified into three categories:
+
+- **Safe** - Always allowed: `ls`, `cat`, `dir`, `type`, `pwd`, `whoami`, etc.
+- **Moderate Risk** - Require confirmation in balanced mode: `open`, `curl`, `cp`, `mv`, `git`, `npm`, etc.
+- **Blocked** - Never allowed: `sudo`, `rm -rf /`, `format`, `shutdown`, etc.
+
+### Blocked Patterns
+
+Dangerous patterns are blocked regardless of command:
+- Root path deletions (`rm -rf /`)
+- Device redirects (`> /dev/`)
+- Piping to shell (`| sh`, `| bash`)
+- Command substitution in untrusted contexts
 
 ## Troubleshooting
 
 ### App won't start
 
 - Check that Node.js 18+ is installed
-- Delete `node_modules` and reinstall
+- Delete `node_modules` and reinstall: `rm -rf node_modules && npm install`
 - Check console for errors
 
 ### API key not working
 
-- Ensure key starts with `sk-ant-`
-- Check key permissions at console.anthropic.com
-- Verify billing is set up
+- **Claude**: Ensure key starts with `sk-ant-`
+- **OpenAI**: Ensure key starts with `sk-`
+- Check key permissions and billing at respective consoles
 
 ### Commands not executing
 
 - Check security mode in Settings
 - Review bash execution logs at `~/.nucleus-bot/logs/`
-- Ensure commands are in the allowed list
+- Ensure commands are not in the blocked list
+
+### Ollama not detected
+
+- Ensure Ollama is running: `ollama serve`
+- Check that models are installed: `ollama list`
+- Verify Ollama is accessible at `http://localhost:11434`
 
 ## License
 
@@ -232,7 +298,10 @@ MIT License - see [LICENSE](./LICENSE)
 
 Built by [Luis Giovanni Ruiz](https://ruiztechservices.com) at ruizTechServices LLC.
 
-Powered by [Claude](https://anthropic.com) from Anthropic.
+Powered by:
+- [Claude](https://anthropic.com) from Anthropic
+- [OpenAI](https://openai.com)
+- [Ollama](https://ollama.ai)
 
 ---
 
