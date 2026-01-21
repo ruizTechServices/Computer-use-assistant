@@ -15,6 +15,7 @@ export const IPC = {
   SHOW_SETUP: 'show-setup',
   STREAM_CHUNK: 'stream-chunk',
   STREAM_END: 'stream-end',
+  GET_PROMPT_SUGGESTIONS: 'get-prompt-suggestions',
   // LLM Provider channels
   GET_AVAILABLE_MODELS: 'get-available-models',
   GET_OLLAMA_STATUS: 'get-ollama-status',

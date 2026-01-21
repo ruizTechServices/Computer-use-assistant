@@ -65,6 +65,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onOllamaStatusChange: (callback: (status: OllamaStatus) => void) => {
     ipcRenderer.on('ollama-status-change', (_event, status) => callback(status));
   },
+
+  getPromptSuggestions: () =>
+    ipcRenderer.invoke(IPC.GET_PROMPT_SUGGESTIONS),
 });
 
 // Type declaration for renderer
@@ -95,6 +98,8 @@ declare global {
       getAvailableModels: () => Promise<{ success: boolean; models?: ModelInfo[]; error?: string }>;
       getOllamaStatus: () => Promise<{ success: boolean; status?: OllamaStatus; error?: string }>;
       onOllamaStatusChange: (callback: (status: OllamaStatus) => void) => void;
+
+      getPromptSuggestions: () => Promise<{ success: boolean; suggestions?: string[]; error?: string }>;
     };
   }
 }

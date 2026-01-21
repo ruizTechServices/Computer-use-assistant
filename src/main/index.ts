@@ -4,6 +4,7 @@
 // =============================================================================
 
 import { app, BrowserWindow, globalShortcut, ipcMain, shell } from 'electron';
+import * as fs from 'fs';
 import * as path from 'path';
 import { configService } from '../services/config.service';
 import { claudeAPIService } from '../services/claude-api.service';
@@ -263,6 +264,40 @@ function setupIPCHandlers(): void {
     } catch (error: unknown) {
       const err = error as Error;
       return { success: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle(IPC.GET_PROMPT_SUGGESTIONS, async () => {
+    try {
+      const suggestionsPath = app.isPackaged
+        ? path.join(process.resourcesPath, 'prompt-suggestions.jsonl')
+        : path.resolve(__dirname, '../../assets/prompt-suggestions.jsonl');
+
+      if (!fs.existsSync(suggestionsPath)) {
+        return { success: true, suggestions: [] };
+      }
+
+      const raw = fs.readFileSync(suggestionsPath, 'utf-8');
+      const suggestions = raw
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const parsed = JSON.parse(line) as unknown;
+          if (typeof parsed === 'string') {
+            return parsed;
+          }
+          if (parsed && typeof parsed === 'object' && 'text' in parsed && typeof (parsed as { text?: unknown }).text === 'string') {
+            return (parsed as { text: string }).text;
+          }
+          return '';
+        })
+        .filter(Boolean);
+
+      return { success: true, suggestions };
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message, suggestions: [] };
     }
   });
 

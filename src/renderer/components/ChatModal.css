@@ -235,6 +235,37 @@
   padding: var(--space-md);
   border-top: 1px solid var(--border);
   background: var(--bg-tertiary);
+  position: relative;
+}
+
+.suggestions {
+  position: absolute;
+  left: var(--space-md);
+  right: calc(var(--space-md) + 44px);
+  bottom: calc(100% + 8px);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  z-index: 20;
+}
+
+.suggestion-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.suggestion-item:hover,
+.suggestion-item.active {
+  background: var(--accent-muted);
 }
 
 .message-input {

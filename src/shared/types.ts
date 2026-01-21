@@ -188,6 +188,9 @@ export type IPCChannels = {
   'get-available-models-response': { models: ModelInfo[] };
   'get-ollama-status': void;
   'get-ollama-status-response': OllamaStatus;
+
+  'get-prompt-suggestions': void;
+  'get-prompt-suggestions-response': { suggestions: string[] };
 };
 
 // -----------------------------------------------------------------------------

@@ -18,6 +18,9 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [promptSuggestions, setPromptSuggestions] = useState<string[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [recentConversations, setRecentConversations] = useState<Array<{
@@ -33,6 +36,7 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const suggestionsRef = useRef<HTMLDivElement>(null);
 
   // Initialize conversation
   useEffect(() => {
@@ -102,6 +106,41 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  // Load prompt suggestions on mount
+  useEffect(() => {
+    const loadSuggestions = async () => {
+      try {
+        const result = await window.electronAPI.getPromptSuggestions();
+        if (result.success && result.suggestions) {
+          setPromptSuggestions(result.suggestions);
+        }
+      } catch {
+        setPromptSuggestions([]);
+      }
+    };
+    loadSuggestions();
+  }, []);
+
+  // Close suggestions when clicking outside
+  useEffect(() => {
+    const onDocumentMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (inputRef.current?.contains(target)) return;
+      if (suggestionsRef.current?.contains(target)) return;
+      setShowSuggestions(false);
+    };
+
+    document.addEventListener('mousedown', onDocumentMouseDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocumentMouseDown);
+    };
+  }, []);
+
+  const filteredSuggestions = promptSuggestions
+    .filter(s => s.toLowerCase().includes(inputValue.trim().toLowerCase()))
+    .slice(0, 8);
 
   // Load recent conversations
   const loadRecentConversations = useCallback(async () => {
@@ -176,11 +215,57 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
   };
 
   // Handle key press
-  const handleKeyPress = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (showSuggestions && filteredSuggestions.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActiveSuggestionIndex((prev) => Math.min(prev + 1, filteredSuggestions.length - 1));
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveSuggestionIndex((prev) => Math.max(prev - 1, 0));
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowSuggestions(false);
+        return;
+      }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const selection = filteredSuggestions[activeSuggestionIndex];
+        if (selection) {
+          setInputValue(selection);
+          setShowSuggestions(false);
+          requestAnimationFrame(() => inputRef.current?.focus());
+        }
+        return;
+      }
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        const selection = filteredSuggestions[activeSuggestionIndex];
+        if (selection) {
+          setInputValue(selection);
+          setShowSuggestions(false);
+          requestAnimationFrame(() => inputRef.current?.focus());
+        } else {
+          handleSend();
+        }
+        return;
+      }
+    }
+
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
     }
+  };
+
+  const handleSuggestionSelect = (text: string) => {
+    setInputValue(text);
+    setShowSuggestions(false);
+    requestAnimationFrame(() => inputRef.current?.focus());
   };
 
   // Start new conversation
@@ -360,12 +445,40 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
 
       {/* Input Area */}
       <div className="input-container">
+        {showSuggestions && filteredSuggestions.length > 0 && (
+          <div className="suggestions" ref={suggestionsRef}>
+            {filteredSuggestions.map((s, idx) => (
+              <button
+                key={`${s}-${idx}`}
+                type="button"
+                className={`suggestion-item ${idx === activeSuggestionIndex ? 'active' : ''}`}
+                onMouseEnter={() => setActiveSuggestionIndex(idx)}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleSuggestionSelect(s);
+                }}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
         <input
           ref={inputRef}
           type="text"
           value={inputValue}
-          onChange={e => setInputValue(e.target.value)}
-          onKeyPress={handleKeyPress}
+          onChange={e => {
+            const next = e.target.value;
+            setInputValue(next);
+            setActiveSuggestionIndex(0);
+            setShowSuggestions(next.trim().length > 0);
+          }}
+          onKeyDown={handleKeyDown}
+          onFocus={() => {
+            if (inputValue.trim().length > 0) {
+              setShowSuggestions(true);
+            }
+          }}
           placeholder="Message"
           disabled={isLoading || !conversationId}
           className="message-input"
