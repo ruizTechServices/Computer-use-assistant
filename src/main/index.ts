@@ -11,6 +11,7 @@ import { claudeAPIService } from '../services/claude-api.service';
 import { filesystemService } from '../services/filesystem.service';
 import { localServerService } from '../services/local-server.service';
 import { llmProviderService } from '../services/llm-provider.service';
+import { authService } from '../services/auth.service';
 import { createTray } from './tray';
 import { IPC, WINDOW_WIDTH, WINDOW_HEIGHT } from '../shared/constants';
 import { ToolCall, ModelInfo } from '../shared/types';
@@ -301,6 +302,114 @@ function setupIPCHandlers(): void {
     }
   });
 
+  // ---------------------------------------------------------------------------
+  // Auth IPC Handlers
+  // ---------------------------------------------------------------------------
+
+  // Sign in with Google
+  ipcMain.handle(IPC.AUTH_SIGN_IN_GOOGLE, async () => {
+    try {
+      const result = await authService.signInWithGoogle();
+      return result;
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message };
+    }
+  });
+
+  // Sign in with email/password
+  ipcMain.handle(IPC.AUTH_SIGN_IN_PASSWORD, async (_event, email: string, password: string) => {
+    try {
+      const result = await authService.signInWithPassword(email, password);
+      return result;
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message };
+    }
+  });
+
+  // Sign up
+  ipcMain.handle(IPC.AUTH_SIGN_UP, async (_event, email: string, password: string) => {
+    try {
+      const result = await authService.signUp(email, password);
+      return result;
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message };
+    }
+  });
+
+  // Sign out
+  ipcMain.handle(IPC.AUTH_SIGN_OUT, async () => {
+    try {
+      const result = await authService.signOut();
+      return result;
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message };
+    }
+  });
+
+  // Get auth state
+  ipcMain.handle(IPC.AUTH_GET_STATE, () => {
+    return authService.getAuthState();
+  });
+
+  // Refresh credits
+  ipcMain.handle(IPC.AUTH_REFRESH_CREDITS, async () => {
+    try {
+      const balance = await authService.refreshCredits();
+      return { success: true, balance };
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message };
+    }
+  });
+
+  // Open buy credits (Stripe checkout)
+  ipcMain.handle(IPC.AUTH_OPEN_BUY_CREDITS, async (_event, packageId: string) => {
+    try {
+      const result = await authService.openBuyCredits(packageId);
+      return result;
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message };
+    }
+  });
+
+  // Open subscription (Stripe checkout)
+  ipcMain.handle(IPC.AUTH_OPEN_SUBSCRIBE, async () => {
+    try {
+      const result = await authService.openSubscribe();
+      return result;
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message };
+    }
+  });
+
+  // Get credit packages
+  ipcMain.handle('auth-get-credit-packages', async () => {
+    try {
+      const packages = await authService.getCreditPackages();
+      return { success: true, packages };
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message, packages: [] };
+    }
+  });
+
+  // Get subscription plans
+  ipcMain.handle('auth-get-subscription-plans', async () => {
+    try {
+      const plans = await authService.getSubscriptionPlans();
+      return { success: true, plans };
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message, plans: [] };
+    }
+  });
+
   // Window controls
   ipcMain.on(IPC.TOGGLE_WINDOW, () => {
     toggleMainWindow();
@@ -323,6 +432,14 @@ function setupToolConfirmationHandler(): void {
   llmProviderService.setToolConfirmationHandler((toolCall: ToolCall, conversationId: string) => {
     // Send to renderer for user confirmation
     mainWindow?.webContents.send(IPC.TOOL_CONFIRM_REQUEST, { toolCall, conversationId });
+  });
+}
+
+// Setup auth state change notifications
+function setupAuthStateNotifications(): void {
+  authService.onAuthStateChange((state) => {
+    // Notify renderer of auth state changes
+    mainWindow?.webContents.send(IPC.AUTH_STATE_CHANGE, state);
   });
 }
 
@@ -352,6 +469,7 @@ async function initializeApp(): Promise<void> {
   // Setup IPC
   setupIPCHandlers();
   setupToolConfirmationHandler();
+  setupAuthStateNotifications();
   setupOllamaStatusNotifications();
 
   // Create tray

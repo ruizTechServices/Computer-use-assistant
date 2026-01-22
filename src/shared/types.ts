@@ -3,6 +3,12 @@
 // =============================================================================
 
 // -----------------------------------------------------------------------------
+// Auth Mode (defined early as it's used in AppConfig)
+// -----------------------------------------------------------------------------
+
+export type AuthMode = 'own_keys' | 'credits' | 'subscription';
+
+// -----------------------------------------------------------------------------
 // Configuration Types
 // -----------------------------------------------------------------------------
 
@@ -22,6 +28,8 @@ export interface AppConfig {
   screenCaptureBlurDefault: boolean;
   screenCaptureSaveToFileDefault: boolean;
   screenCaptureConsentAt: string | null;
+  // Auth mode: 'own_keys' (default), 'credits' (pay-per-use), 'subscription' (Pro)
+  authMode: AuthMode;
 }
 
 export type SecurityMode = 'autonomous' | 'confirm-risky' | 'confirm-all';
@@ -213,7 +221,91 @@ export interface ContentBlock {
 }
 
 // -----------------------------------------------------------------------------
-// Subscription Types (for future monetization)
+// Auth Types (Supabase + Nucleus Bot)
+// -----------------------------------------------------------------------------
+
+export type SubscriptionTier = 'free' | 'credits' | 'pro';
+export type SubscriptionStatus = 'active' | 'canceled' | 'past_due' | null;
+
+export interface AuthSession {
+  access_token: string;
+  refresh_token: string;
+  expires_at?: number;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+}
+
+export interface AuthState {
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  user: AuthUser | null;
+  session: AuthSession | null;
+  profile: NucleusUserProfile | null;
+}
+
+export interface NucleusUserProfile {
+  id: string;
+  email: string;
+  display_name: string | null;
+  credit_balance: number;
+  subscription_tier: SubscriptionTier;
+  subscription_status: SubscriptionStatus;
+  subscription_ends_at: string | null;
+  stripe_customer_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreditPackage {
+  id: string;
+  name: string;
+  description: string | null;
+  credits: number;
+  price_cents: number;
+  price_display: string;
+  badge: string | null;
+  credits_per_dollar: number;
+}
+
+export interface SubscriptionPlan {
+  id: string;
+  name: string;
+  tier: 'pro';
+  description: string | null;
+  price_cents: number;
+  price_display: string;
+  billing_period: 'monthly' | 'yearly';
+  monthly_credits: number | null;
+  unlimited: boolean;
+  features: string[];
+}
+
+// Nucleus API Response Types
+export interface NucleusChatResponse {
+  response: string;
+  model: string;
+  credits_used: number;
+  credits_remaining: number;
+  tokens_input?: number;
+  tokens_output?: number;
+  finish_reason?: string;
+}
+
+export interface NucleusInsufficientCreditsError {
+  error: string;
+  code: 'INSUFFICIENT_CREDITS';
+  details: {
+    credits_needed: number;
+    credits_available: number;
+    model: string;
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Subscription Types (Legacy - kept for backwards compatibility)
 // -----------------------------------------------------------------------------
 
 export interface SubscriptionInfo {

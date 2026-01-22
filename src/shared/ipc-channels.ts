@@ -19,4 +19,14 @@ export const IPC = {
   // LLM Provider channels
   GET_AVAILABLE_MODELS: 'get-available-models',
   GET_OLLAMA_STATUS: 'get-ollama-status',
+  // Auth channels
+  AUTH_SIGN_IN_GOOGLE: 'auth-sign-in-google',
+  AUTH_SIGN_IN_PASSWORD: 'auth-sign-in-password',
+  AUTH_SIGN_UP: 'auth-sign-up',
+  AUTH_SIGN_OUT: 'auth-sign-out',
+  AUTH_GET_STATE: 'auth-get-state',
+  AUTH_REFRESH_CREDITS: 'auth-refresh-credits',
+  AUTH_STATE_CHANGE: 'auth-state-change',
+  AUTH_OPEN_BUY_CREDITS: 'auth-open-buy-credits',
+  AUTH_OPEN_SUBSCRIBE: 'auth-open-subscribe',
 } as const;
