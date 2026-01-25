@@ -11,7 +11,7 @@ import { BASE_PATH } from '../shared/constants';
 import { NucleusUserProfile, AuthState, CreditPackage, SubscriptionPlan } from '../shared/types';
 
 // -----------------------------------------------------------------------------
-// Configuration
+// Configuration 
 // -----------------------------------------------------------------------------
 
 const SUPABASE_URL = 'https://huyhgdsjpdjzokjwaspb.supabase.co';
