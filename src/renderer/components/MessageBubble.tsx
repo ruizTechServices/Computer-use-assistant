@@ -3,7 +3,7 @@
 // Individual chat message display
 // =============================================================================
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { Message } from '../../shared/types';
 import './MessageBubble.css';
@@ -14,6 +14,22 @@ interface MessageBubbleProps {
 
 const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
   const isUser = message.role === 'user';
+  const modelLabel = !isUser && message.model
+    ? `${message.model.name} / ${message.model.provider}`
+    : null;
+
+  const fileOps = useMemo(() => {
+    const filesRead = new Set<string>();
+    const filesWritten = new Set<string>();
+    message.toolCalls?.forEach(tool => {
+      tool.filesRead?.forEach(file => filesRead.add(file));
+      tool.filesWritten?.forEach(file => filesWritten.add(file));
+    });
+    return {
+      filesRead: Array.from(filesRead),
+      filesWritten: Array.from(filesWritten),
+    };
+  }, [message.toolCalls]);
 
   // Simple markdown-like formatting
   const formatContent = (content: string): string => {
@@ -40,6 +56,10 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
 
   return (
     <div className={`message-bubble ${isUser ? 'user' : 'assistant'}`}>
+      {modelLabel && (
+        <div className="message-meta">{modelLabel}</div>
+      )}
+
       <div 
         className="message-content"
         dangerouslySetInnerHTML={{ __html: formatContent(message.content) }}
@@ -48,22 +68,51 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
       {/* Tool Calls Display */}
       {message.toolCalls && message.toolCalls.length > 0 && (
         <div className="tool-calls">
-          {message.toolCalls.map((tool, idx) => (
-            <div key={idx} className={`tool-call ${tool.status}`}>
-              <div className="tool-header">
-                <ToolIcon name={tool.name} />
-                <span className="tool-name">{tool.name}</span>
-                <span className={`tool-status ${tool.status}`}>
-                  {tool.status}
-                </span>
-              </div>
-              {tool.name === 'bash' && (
-                <code className="tool-command">
-                  {(tool.input as { command: string }).command}
-                </code>
+          {(fileOps.filesRead.length > 0 || fileOps.filesWritten.length > 0) && (
+            <div className="file-ops">
+              {fileOps.filesRead.length > 0 && (
+                <div className="file-op">
+                  <strong>Read:</strong> {fileOps.filesRead.join(', ')}
+                </div>
+              )}
+              {fileOps.filesWritten.length > 0 && (
+                <div className="file-op">
+                  <strong>Written:</strong> {fileOps.filesWritten.join(', ')}
+                </div>
               )}
             </div>
-          ))}
+          )}
+
+          <details className="tool-details">
+            <summary>Tool details</summary>
+            {message.toolCalls.map((tool, idx) => (
+              <div key={idx} className={`tool-call ${tool.status}`}>
+                <div className="tool-header">
+                  <ToolIcon name={tool.name} />
+                  <span className="tool-name">{tool.name}</span>
+                  <span className={`tool-status ${tool.status}`}>
+                    {tool.status}
+                  </span>
+                </div>
+                {tool.name === 'bash' && (
+                  <code className="tool-command">
+                    {(tool.input as { command: string }).command}
+                  </code>
+                )}
+                {tool.name === 'write_file' && (tool.input as { preview?: boolean; content?: string }).preview && (
+                  <>
+                    <pre className="tool-preview">
+                      {(tool.input as { content?: string }).content || ''}
+                    </pre>
+                    <WritePreviewAction
+                      path={(tool.input as { path?: string }).path || ''}
+                      content={(tool.input as { content?: string }).content || ''}
+                    />
+                  </>
+                )}
+              </div>
+            ))}
+          </details>
         </div>
       )}
     </div>
@@ -101,6 +150,35 @@ const ToolIcon: React.FC<{ name: string }> = ({ name }) => {
         </svg>
       );
   }
+};
+
+const WritePreviewAction: React.FC<{ path: string; content: string }> = ({ path, content }) => {
+  const [status, setStatus] = useState<'idle' | 'saving' | 'done' | 'error'>('idle');
+
+  const handleApply = async () => {
+    if (!path) return;
+    setStatus('saving');
+    try {
+      const result = await window.electronAPI.approveWriteFile(path, content);
+      setStatus(result.success ? 'done' : 'error');
+    } catch {
+      setStatus('error');
+    }
+  };
+
+  return (
+    <div className="tool-preview-actions">
+      <button
+        type="button"
+        className="tool-apply-btn"
+        onClick={handleApply}
+        disabled={status === 'saving' || status === 'done'}
+      >
+        {status === 'done' ? 'Applied' : status === 'saving' ? 'Applying...' : 'Apply write'}
+      </button>
+      {status === 'error' && <span className="tool-apply-error">Failed to write file</span>}
+    </div>
+  );
 };
 
 export default MessageBubble;

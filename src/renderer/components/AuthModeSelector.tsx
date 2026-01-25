@@ -1,6 +1,6 @@
 // =============================================================================
 // AUTH MODE SELECTOR COMPONENT - nucleus-bot
-// Switch between own_keys, credits, and subscription modes
+// Switch between credits and subscription modes
 // =============================================================================
 
 import React from 'react';
@@ -10,7 +10,6 @@ import './AuthModeSelector.css';
 interface AuthModeSelectorProps {
   currentMode: AuthMode;
   isAuthenticated: boolean;
-  hasApiKey: boolean;
   hasCredits: boolean;
   hasSubscription: boolean;
   onModeChange: (mode: AuthMode) => void;
@@ -20,7 +19,6 @@ interface AuthModeSelectorProps {
 const AuthModeSelector: React.FC<AuthModeSelectorProps> = ({
   currentMode,
   isAuthenticated,
-  hasApiKey,
   hasCredits,
   hasSubscription,
   onModeChange,
@@ -43,24 +41,6 @@ const AuthModeSelector: React.FC<AuthModeSelectorProps> = ({
       </p>
 
       <div className="mode-options">
-        {/* Own Keys Mode */}
-        <button
-          className={`mode-option ${currentMode === 'own_keys' ? 'active' : ''} ${!hasApiKey ? 'disabled-hint' : ''}`}
-          onClick={() => handleModeSelect('own_keys')}
-        >
-          <div className="mode-icon">
-            <KeyIcon />
-          </div>
-          <div className="mode-info">
-            <span className="mode-name">Own API Keys</span>
-            <span className="mode-desc">Use your own Anthropic/OpenAI keys</span>
-          </div>
-          {currentMode === 'own_keys' && <CheckIcon className="mode-check" />}
-          {!hasApiKey && currentMode !== 'own_keys' && (
-            <span className="mode-status">No key set</span>
-          )}
-        </button>
-
         {/* Credits Mode */}
         <button
           className={`mode-option ${currentMode === 'credits' ? 'active' : ''}`}
@@ -106,9 +86,6 @@ const AuthModeSelector: React.FC<AuthModeSelectorProps> = ({
 
       {/* Info text */}
       <div className="mode-footer">
-        {currentMode === 'own_keys' && (
-          <p>You&apos;re using your own API keys. API costs are billed directly by the provider.</p>
-        )}
         {currentMode === 'credits' && (
           <p>Credits are deducted based on model usage. Buy more anytime.</p>
         )}
@@ -125,12 +102,6 @@ const AuthModeSelector: React.FC<AuthModeSelectorProps> = ({
 };
 
 // Icons
-const KeyIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
-  </svg>
-);
-
 const CreditIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
     <circle cx="12" cy="12" r="10" />

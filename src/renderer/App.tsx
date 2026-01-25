@@ -35,6 +35,11 @@ const App: React.FC = () => {
     toolCall: ToolCall;
     conversationId: string;
   } | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<{
+    status: 'idle' | 'available' | 'downloading' | 'downloaded' | 'error';
+    version?: string;
+    message?: string;
+  }>({ status: 'idle' });
 
   // ---------------------------------------------------------------------------
   // Auth hook
@@ -58,9 +63,8 @@ const App: React.FC = () => {
         const loadedConfig = await window.electronAPI.getConfig();
         setConfig(loadedConfig);
         
-        // Check if we need setup (no API key and not using credits/subscription)
+        // Check if we need setup (invalid or missing auth mode)
         const hasApiAccess = 
-          loadedConfig.apiKey || 
           loadedConfig.authMode === 'credits' || 
           loadedConfig.authMode === 'subscription';
         
@@ -94,6 +98,12 @@ const App: React.FC = () => {
     });
   }, []);
 
+  useEffect(() => {
+    window.electronAPI.onUpdateStatus((status) => {
+      setUpdateStatus((prev) => ({ ...prev, ...status }));
+    });
+  }, []);
+
   // ---------------------------------------------------------------------------
   // Handlers
   // ---------------------------------------------------------------------------
@@ -110,10 +120,7 @@ const App: React.FC = () => {
   };
 
   // Setup completion
-  const handleSetupComplete = async (apiKey: string) => {
-    await window.electronAPI.saveConfig({ apiKey });
-    const newConfig = await window.electronAPI.getConfig();
-    setConfig(newConfig);
+  const handleSetupContinue = () => {
     setView('chat');
   };
 
@@ -145,6 +152,14 @@ const App: React.FC = () => {
     setShowBuyCreditsModal(true);
   };
 
+  const handleDownloadUpdate = async () => {
+    await window.electronAPI.downloadUpdate();
+  };
+
+  const handleInstallUpdate = async () => {
+    await window.electronAPI.installUpdate();
+  };
+
   const handleShowInsufficientCredits = (data: InsufficientCreditsData) => {
     setInsufficientCreditsData(data);
     setShowInsufficientCreditsModal(true);
@@ -155,11 +170,6 @@ const App: React.FC = () => {
     setShowBuyCreditsModal(true);
   };
 
-  const handleInsufficientCreditsUseOwnKey = () => {
-    setShowInsufficientCreditsModal(false);
-    setView('settings');
-  };
-
   // Auth mode change
   const handleAuthModeChange = async (mode: AuthMode) => {
     await handleSettingsUpdate({ authMode: mode });
@@ -168,10 +178,6 @@ const App: React.FC = () => {
   // Sign out
   const handleSignOut = async () => {
     await auth.signOut();
-    // If user was using credits/subscription mode, switch to own_keys
-    if (config?.authMode === 'credits' || config?.authMode === 'subscription') {
-      await handleSettingsUpdate({ authMode: 'own_keys' });
-    }
   };
 
   // Manage subscription (opens Stripe portal)
@@ -196,6 +202,32 @@ const App: React.FC = () => {
   // ---------------------------------------------------------------------------
   return (
     <div className="app">
+      {updateStatus.status !== 'idle' && (
+        <div className={`update-banner ${updateStatus.status}`}>
+          {updateStatus.status === 'available' && (
+            <>
+              <span>Update available {updateStatus.version ? `(${updateStatus.version})` : ''}</span>
+              <button className="update-btn" onClick={handleDownloadUpdate}>
+                Download
+              </button>
+            </>
+          )}
+          {updateStatus.status === 'downloading' && (
+            <span>Downloading update... {updateStatus.message || ''}</span>
+          )}
+          {updateStatus.status === 'downloaded' && (
+            <>
+              <span>Update ready {updateStatus.version ? `(${updateStatus.version})` : ''}</span>
+              <button className="update-btn" onClick={handleInstallUpdate}>
+                Install
+              </button>
+            </>
+          )}
+          {updateStatus.status === 'error' && (
+            <span>Update error: {updateStatus.message || 'Unknown error'}</span>
+          )}
+        </div>
+      )}
       {/* ===== Tool Confirmation Dialog ===== */}
       {pendingConfirmation && (
         <div className="confirmation-overlay">
@@ -254,7 +286,6 @@ const App: React.FC = () => {
           creditsAvailable={insufficientCreditsData.creditsAvailable}
           modelName={insufficientCreditsData.modelName}
           onBuyCredits={handleInsufficientCreditsBuyCredits}
-          onUseOwnKey={handleInsufficientCreditsUseOwnKey}
           onClose={() => setShowInsufficientCreditsModal(false)}
         />
       )}
@@ -262,7 +293,8 @@ const App: React.FC = () => {
       {/* ===== Main Content ===== */}
       {view === 'setup' && (
         <SetupView 
-          onComplete={handleSetupComplete}
+          onContinue={handleSetupContinue}
+          onSignIn={handleShowLogin}
         />
       )}
 
@@ -284,7 +316,7 @@ const App: React.FC = () => {
         <ChatModal 
           onOpenSettings={() => setView('settings')}
           authState={auth.authState}
-          authMode={config?.authMode || 'own_keys'}
+          authMode={config?.authMode || 'credits'}
           onSignInClick={handleShowLogin}
           onBuyCreditsClick={handleShowBuyCredits}
           onInsufficientCredits={handleShowInsufficientCredits}

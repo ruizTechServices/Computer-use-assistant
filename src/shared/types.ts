@@ -6,7 +6,7 @@
 // Auth Mode (defined early as it's used in AppConfig)
 // -----------------------------------------------------------------------------
 
-export type AuthMode = 'own_keys' | 'credits' | 'subscription';
+export type AuthMode = 'credits' | 'subscription';
 
 // -----------------------------------------------------------------------------
 // Configuration Types
@@ -28,7 +28,7 @@ export interface AppConfig {
   screenCaptureBlurDefault: boolean;
   screenCaptureSaveToFileDefault: boolean;
   screenCaptureConsentAt: string | null;
-  // Auth mode: 'own_keys' (default), 'credits' (pay-per-use), 'subscription' (Pro)
+  // Auth mode: 'credits' (pay-per-use) or 'subscription' (Pro)
   authMode: AuthMode;
 }
 
@@ -92,6 +92,9 @@ export interface ToolCall {
   output: string;
   status: 'pending' | 'approved' | 'rejected' | 'completed' | 'error';
   requiresConfirmation: boolean;
+  filesRead?: string[];
+  filesWritten?: string[];
+  duration_ms?: number;
 }
 
 export interface ConversationFrontmatter {
@@ -182,6 +185,11 @@ export type IPCChannels = {
   // Tool confirmations
   'tool-confirmation-request': { toolCall: ToolCall; conversationId: string };
   'tool-confirmation-response': { toolCallId: string; approved: boolean };
+  'approve-write-file': { path: string; content: string };
+  'check-for-updates': void;
+  'download-update': void;
+  'install-update': void;
+  'update-status': { status: 'available' | 'downloading' | 'downloaded' | 'error'; version?: string; message?: string };
   
   // Browser/viewer
   'open-in-browser': { conversationId: string };

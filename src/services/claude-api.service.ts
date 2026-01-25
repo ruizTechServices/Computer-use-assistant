@@ -11,14 +11,15 @@ import {
   Message, 
   ToolCall, 
   ToolDefinition,
-  ContentBlock,
-  Conversation 
+  ContentBlock
 } from '../shared/types';
 import { CLAUDE_MODEL, MAX_TOKENS, CHATS_PATH } from '../shared/constants';
 import { configService } from './config.service';
 import { filesystemService } from './filesystem.service';
 import { bashService } from './bash.service';
 import { screenCaptureService, ScreenCaptureTarget } from './screen-capture.service';
+import { toolLogger } from './tool-logger.service';
+import { AgentOrchestrator, ToolLoopAdapter } from './agent-orchestrator.service';
 
 // Types for Anthropic SDK
 interface MessageParam {
@@ -35,6 +36,7 @@ interface ToolResultBlock {
 class ClaudeAPIService {
   private client: Anthropic | null = null;
   private tools: ToolDefinition[];
+  private orchestrator = new AgentOrchestrator();
   private pendingToolConfirmations: Map<string, {
     resolve: (approved: boolean) => void;
     toolCall: ToolCall;
@@ -124,7 +126,7 @@ Some commands may require user confirmation based on security settings.`,
       },
       {
         name: 'read_file',
-        description: 'Read the contents of a file. Can read any file within the user\'s home directory.',
+        description: 'Read the contents of a file within the Nucleus workspace (~/.nucleus-bot).',
         input_schema: {
           type: 'object',
           properties: {
@@ -171,16 +173,16 @@ Returns matching snippets with context.`,
       },
       {
         name: 'write_file',
-        description: `Create or overwrite a file inside the user's home directory.
+        description: `Create or overwrite a file inside the Nucleus workspace (~/.nucleus-bot).
 - Handles special characters, quotes, and newlines safely
-- Default location is Desktop if no full path provided
-- Rejects paths outside the user's home directory`,
+- Default location is workspace scratch if no full path provided
+- Rejects paths outside the workspace`,
         input_schema: {
           type: 'object',
           properties: {
             path: {
               type: 'string',
-              description: 'File path. Absolute under home (C:\\Users\\...); relative defaults to Desktop; "~" expands to home'
+              description: 'File path. Absolute under workspace; relative defaults to workspace scratch; "~" expands to home'
             },
             content: {
               type: 'string',
@@ -189,6 +191,11 @@ Returns matching snippets with context.`,
             open_after_create: {
               type: 'boolean',
               description: 'Optional: open the file after creation (use only when user explicitly asked)'
+            },
+            preview: {
+              type: 'boolean',
+              description: 'Preview the write without creating or overwriting the file',
+              default: false,
             }
           },
           required: ['path', 'content']
@@ -234,75 +241,81 @@ Returns matching snippets with context.`,
     conversationId: string;
   }> {
     const client = this.ensureClient();
-    
-    // Load conversation history
     const conversation = await filesystemService.loadConversation(conversationId);
-    
-    // Build messages array
-    const messages: MessageParam[] = conversation 
-      ? conversation.messages.map(m => ({
-          role: m.role as 'user' | 'assistant',
-          content: m.content,
-        }))
-      : [];
-    
-    messages.push({ role: 'user', content: userMessage });
 
-    // Trim history to stay within model context limits
-    const trimmedMessages = this.trimMessagesForContext(messages);
+    const adapter: ToolLoopAdapter<MessageParam, Anthropic.Message, Anthropic.ToolUseBlock, ToolResultBlock> = {
+      buildMessages: (conv, message) => {
+        const base = conv
+          ? conv.messages.map(m => ({
+              role: m.role as 'user' | 'assistant',
+              content: m.content,
+            }))
+          : [];
+        base.push({ role: 'user', content: message });
+        return base;
+      },
+      trimMessages: (msgs) => this.trimMessagesForContext(msgs),
+      buildSystemPrompt: () => this.buildSystemPrompt(),
+      callLLM: async ({ messages, systemPrompt, tools }) => {
+        return await client.messages.create({
+          model: CLAUDE_MODEL,
+          max_tokens: MAX_TOKENS,
+          system: systemPrompt,
+          tools: tools as Anthropic.Tool[],
+          messages: messages as Anthropic.MessageParam[],
+        });
+      },
+      hasToolUse: (resp) => resp.stop_reason === 'tool_use',
+      getToolBlocks: (resp) => resp.content.filter((block): block is Anthropic.ToolUseBlock => block.type === 'tool_use'),
+      appendAssistantMessage: (msgs, resp) => {
+        msgs.push({
+          role: 'assistant',
+          content: resp.content as unknown as ContentBlock[],
+        });
+      },
+      appendToolResults: (msgs, toolResults) => {
+        msgs.push({
+          role: 'user',
+          content: toolResults as unknown as ContentBlock[],
+        });
+      },
+      createToolResult: (toolBlock, content) => ({
+        type: 'tool_result',
+        tool_use_id: toolBlock.id,
+        content,
+      }),
+      extractFinalResponse: (resp) => resp.content
+        .filter((block): block is Anthropic.TextBlock => block.type === 'text')
+        .map(block => block.text)
+        .join('\n'),
+    };
 
-    // System prompt
-    const systemPrompt = this.buildSystemPrompt();
-
-    // Initial API call
-    let response = await client.messages.create({
-      model: CLAUDE_MODEL,
-      max_tokens: MAX_TOKENS,
-      system: systemPrompt,
-      tools: this.tools as Anthropic.Tool[],
-      messages: trimmedMessages as Anthropic.MessageParam[],
+    const turnResult = await this.orchestrator.runTurn({
+      userMessage,
+      conversationId,
+      conversation,
+      tools: this.tools,
+      adapter,
+      executeTool: (toolBlock) => this.executeToolBlock(toolBlock, conversationId),
     });
 
-    const allToolCalls: ToolCall[] = [];
-
-    // Tool use loop
-    while (response.stop_reason === 'tool_use') {
-      const toolResults = await this.executeTools(response.content, conversationId);
-      allToolCalls.push(...toolResults.toolCalls);
-      
-      // Add assistant's tool use to messages
-      trimmedMessages.push({ 
-        role: 'assistant', 
-        content: response.content as unknown as ContentBlock[]
-      });
-      
-      // Add tool results
-      trimmedMessages.push({ 
-        role: 'user', 
-        content: toolResults.results as unknown as ContentBlock[]
-      });
-
-      // Continue conversation
-      response = await client.messages.create({
-        model: CLAUDE_MODEL,
-        max_tokens: MAX_TOKENS,
-        system: systemPrompt,
-        tools: this.tools as Anthropic.Tool[],
-        messages: this.trimMessagesForContext(trimmedMessages) as Anthropic.MessageParam[],
-      });
-    }
-
-    // Extract final text response
-    const finalResponse = response.content
-      .filter((block): block is Anthropic.TextBlock => block.type === 'text')
-      .map(block => block.text)
-      .join('\n');
+    const finalResponse = turnResult.response;
+    const allToolCalls = turnResult.toolCalls;
 
     // Save to filesystem
     await filesystemService.appendToConversation(conversationId, {
       user: userMessage,
       assistant: finalResponse,
       toolCalls: allToolCalls,
+    });
+
+    toolLogger.logAgentTurn({
+      timestamp: new Date().toISOString(),
+      conversation_id: conversationId,
+      model_id: CLAUDE_MODEL,
+      provider: 'claude',
+      user_message: userMessage,
+      response: finalResponse,
     });
 
     return {
@@ -328,8 +341,8 @@ Returns matching snippets with context.`,
 
 1. **write_file** - CREATE FILES (USE THIS FOR ALL FILE CREATION)
    - Writes safely via Node.js (no shell escaping issues)
-   - Only writes under the user's home directory
-   - Defaults to Desktop for relative paths
+   - Only writes under the workspace (~/.nucleus-bot)
+   - Defaults to workspace scratch for relative paths
    - Set open_after_create: true only if the user asked to open the file
 
 2. **bash** - Execute system commands (PowerShell on Windows)
@@ -338,7 +351,7 @@ Returns matching snippets with context.`,
    - DO NOT use for writing file content (use write_file instead)
    - Security mode: "${securityMode}"
 
-3. **read_file** - Read file contents from the filesystem
+3. **read_file** - Read file contents from the workspace
 
 4. **search_chat_history** - Search past conversations
    - Chat history: ${chatsPath}
@@ -356,8 +369,8 @@ Returns matching snippets with context.`,
 
 1. **USE write_file TOOL** for ALL file creation
    - NEVER use bash/PowerShell to write file content
-   - Only write within the user's home directory
-   - Default to Desktop if no full path provided
+   - Only write within the workspace
+   - Default to workspace scratch if no full path provided
 
 2. **UNIQUE FILENAMES**
    - Use topic + timestamp: "ai-facts-\${Date.now()}.md"
@@ -370,7 +383,7 @@ Returns matching snippets with context.`,
 ## File Creation Example
 
 User: "Write 3 facts about AI to a file"
-Assistant: uses write_file with a unique Desktop filename
+Assistant: uses write_file with a unique workspace filename
 
 ## Behavior Guidelines
 
@@ -392,41 +405,32 @@ Assistant: uses write_file with a unique Desktop filename
   // Tool Execution
   // ---------------------------------------------------------------------------
 
-  private async executeTools(
-    content: Anthropic.ContentBlock[],
+  private async executeToolBlock(
+    toolBlock: Anthropic.ToolUseBlock,
     conversationId: string
-  ): Promise<{ 
-    results: ToolResultBlock[]; 
-    toolCalls: ToolCall[];
-  }> {
-    const results: ToolResultBlock[] = [];
-    const toolCalls: ToolCall[] = [];
+  ): Promise<{ output: string; toolCall: ToolCall }> {
+    const toolCall: ToolCall = {
+      id: toolBlock.id,
+      name: toolBlock.name,
+      input: toolBlock.input as Record<string, unknown>,
+      output: '',
+      status: 'pending',
+      requiresConfirmation: false,
+    };
 
-    for (const block of content) {
-      if (block.type === 'tool_use') {
-        const toolCall: ToolCall = {
-          id: block.id,
-          name: block.name,
-          input: block.input as Record<string, unknown>,
-          output: '',
-          status: 'pending',
-          requiresConfirmation: false,
-        };
+    const toolStart = Date.now();
+    const rawOutput = await this.executeSingleTool(toolBlock, conversationId, toolCall);
+    toolCall.duration_ms = Date.now() - toolStart;
 
-        const result = await this.executeSingleTool(block, conversationId, toolCall);
-        toolCall.output = result;
-        toolCall.status = 'completed';
-        toolCalls.push(toolCall);
-
-        results.push({
-          type: 'tool_result',
-          tool_use_id: block.id,
-          content: this.sanitizeToolResult(result),
-        });
-      }
+    if (toolCall.status === 'pending' || toolCall.status === 'approved') {
+      toolCall.status = 'completed';
     }
 
-    return { results, toolCalls };
+    const sanitized = this.sanitizeToolResult(rawOutput);
+    toolCall.output = sanitized;
+    toolLogger.logToolCall(toolCall);
+
+    return { output: sanitized, toolCall };
   }
 
   private async executeSingleTool(
@@ -468,6 +472,7 @@ Assistant: uses write_file with a unique Desktop filename
 
       case 'read_file': {
         const filePath = input.path as string;
+        toolCall.filesRead = [filePath];
         return await filesystemService.readFile(filePath);
       }
 
@@ -487,11 +492,21 @@ Assistant: uses write_file with a unique Desktop filename
         const filePath = input.path as string;
         const content = input.content as string;
         const openAfterCreate = input.open_after_create as boolean | undefined;
+        const preview = Boolean(input.preview);
+
+        if (preview) {
+          return JSON.stringify({
+            preview: true,
+            path: filePath,
+            content,
+          });
+        }
 
         const result = await filesystemService.writeFile(filePath, content);
         let message = result.message;
 
         if (result.ok && result.path) {
+          toolCall.filesWritten = [result.path];
           const shouldOpen = openAfterCreate ?? configService.getConfig().autoOpenCreatedFiles;
           if (shouldOpen) {
             const openError = await shell.openPath(result.path);

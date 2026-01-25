@@ -34,10 +34,6 @@ const SettingsView: React.FC<SettingsViewProps> = ({
   onAuthModeChange,
 }) => {
   const [localConfig, setLocalConfig] = useState(config);
-  const [showApiKey, setShowApiKey] = useState(false);
-  const [showOpenAIApiKey, setShowOpenAIApiKey] = useState(false);
-  const [newApiKey, setNewApiKey] = useState('');
-  const [newOpenAIApiKey, setNewOpenAIApiKey] = useState('');
   const [saved, setSaved] = useState(false);
 
   const handleSecurityModeChange = (mode: SecurityMode) => {
@@ -50,36 +46,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
     setTimeout(() => setSaved(false), 2000);
   };
 
-  const handleApiKeyUpdate = () => {
-    if (newApiKey.trim() && newApiKey.startsWith('sk-ant-')) {
-      onUpdate({ apiKey: newApiKey });
-      setNewApiKey('');
-      setShowApiKey(false);
-    }
-  };
-
-  const handleClearApiKey = () => {
-    if (confirm('Are you sure you want to remove your API key?')) {
-      onUpdate({ apiKey: null });
-    }
-  };
-
-  const handleOpenAIApiKeyUpdate = () => {
-    if (newOpenAIApiKey.trim() && newOpenAIApiKey.startsWith('sk-')) {
-      onUpdate({ openaiApiKey: newOpenAIApiKey });
-      setNewOpenAIApiKey('');
-      setShowOpenAIApiKey(false);
-    }
-  };
-
-  const handleClearOpenAIApiKey = () => {
-    if (confirm('Are you sure you want to remove your OpenAI API key?')) {
-      onUpdate({ openaiApiKey: null });
-    }
-  };
-
   // Computed values for AuthModeSelector
-  const hasApiKey = !!config.apiKey || !!config.openaiApiKey;
   const hasCredits = (authState.profile?.credit_balance ?? 0) > 0;
   const hasSubscription = 
     authState.profile?.subscription_tier === 'pro' &&
@@ -110,9 +77,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
         {/* ===== API Access Mode ===== */}
         <section className="settings-section">
           <AuthModeSelector
-            currentMode={config.authMode || 'own_keys'}
+            currentMode={config.authMode || 'credits'}
             isAuthenticated={authState.isAuthenticated}
-            hasApiKey={hasApiKey}
             hasCredits={hasCredits}
             hasSubscription={hasSubscription}
             onModeChange={onAuthModeChange}
@@ -180,99 +146,6 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             Allow blocked commands after confirmation
           </label>
         </section>
-
-        {/* ===== API Keys (only show when in own_keys mode) ===== */}
-        {config.authMode === 'own_keys' && (
-          <>
-            {/* Anthropic API Key */}
-            <section className="settings-section">
-              <h2>Anthropic API Key</h2>
-              <p className="section-description">
-                Your Anthropic API key for Claude access
-              </p>
-
-              {config.apiKey ? (
-                <div className="api-key-status">
-                  <div className="key-display">
-                    <span className="key-icon">🔑</span>
-                    <span className="key-value">
-                      {showApiKey ? config.apiKey : '••••••••' + config.apiKey.slice(-8)}
-                    </span>
-                    <button 
-                      className="icon-btn"
-                      onClick={() => setShowApiKey(!showApiKey)}
-                    >
-                      {showApiKey ? '👁️' : '👁️‍🗨️'}
-                    </button>
-                  </div>
-                  <button className="danger-btn" onClick={handleClearApiKey}>
-                    Remove Key
-                  </button>
-                </div>
-              ) : (
-                <div className="api-key-input">
-                  <input
-                    type="password"
-                    value={newApiKey}
-                    onChange={(e) => setNewApiKey(e.target.value)}
-                    placeholder="sk-ant-..."
-                  />
-                  <button 
-                    className="primary-btn"
-                    onClick={handleApiKeyUpdate}
-                    disabled={!newApiKey.trim()}
-                  >
-                    Save Key
-                  </button>
-                </div>
-              )}
-            </section>
-
-            {/* OpenAI API Key */}
-            <section className="settings-section">
-              <h2>OpenAI API Key</h2>
-              <p className="section-description">
-                Your OpenAI API key for GPT-4o and other models
-              </p>
-
-              {config.openaiApiKey ? (
-                <div className="api-key-status">
-                  <div className="key-display">
-                    <span className="key-icon">🔑</span>
-                    <span className="key-value">
-                      {showOpenAIApiKey ? config.openaiApiKey : '••••••••' + config.openaiApiKey.slice(-8)}
-                    </span>
-                    <button 
-                      className="icon-btn"
-                      onClick={() => setShowOpenAIApiKey(!showOpenAIApiKey)}
-                    >
-                      {showOpenAIApiKey ? '👁️' : '👁️‍🗨️'}
-                    </button>
-                  </div>
-                  <button className="danger-btn" onClick={handleClearOpenAIApiKey}>
-                    Remove Key
-                  </button>
-                </div>
-              ) : (
-                <div className="api-key-input">
-                  <input
-                    type="password"
-                    value={newOpenAIApiKey}
-                    onChange={(e) => setNewOpenAIApiKey(e.target.value)}
-                    placeholder="sk-..."
-                  />
-                  <button 
-                    className="primary-btn"
-                    onClick={handleOpenAIApiKeyUpdate}
-                    disabled={!newOpenAIApiKey.trim()}
-                  >
-                    Save Key
-                  </button>
-                </div>
-              )}
-            </section>
-          </>
-        )}
 
         {/* Keyboard Shortcut */}
         <section className="settings-section">

@@ -56,6 +56,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
   
   respondToToolConfirmation: (toolCallId: string, approved: boolean) => 
     ipcRenderer.invoke(IPC.TOOL_CONFIRM_RESPONSE, toolCallId, approved),
+
+  approveWriteFile: (path: string, content: string) =>
+    ipcRenderer.invoke(IPC.APPROVE_WRITE_FILE, path, content),
+
+  checkForUpdates: () =>
+    ipcRenderer.invoke(IPC.CHECK_FOR_UPDATES),
+
+  downloadUpdate: () =>
+    ipcRenderer.invoke(IPC.DOWNLOAD_UPDATE),
+
+  installUpdate: () =>
+    ipcRenderer.invoke(IPC.INSTALL_UPDATE),
+
+  onUpdateStatus: (callback: (status: { status: 'available' | 'downloading' | 'downloaded' | 'error'; version?: string; message?: string }) => void) => {
+    ipcRenderer.on(IPC.UPDATE_STATUS, (_event, status) => callback(status));
+  },
   
   // ---------------------------------------------------------------------------
   // Browser/viewer
@@ -170,6 +186,11 @@ declare global {
       // Tools
       onToolConfirmationRequest: (callback: (data: { toolCall: ToolCall; conversationId: string }) => void) => void;
       respondToToolConfirmation: (toolCallId: string, approved: boolean) => Promise<{ success: boolean }>;
+      approveWriteFile: (path: string, content: string) => Promise<{ success: boolean; path?: string; error?: string }>;
+      checkForUpdates: () => Promise<{ success: boolean; error?: string }>;
+      downloadUpdate: () => Promise<{ success: boolean; error?: string }>;
+      installUpdate: () => Promise<{ success: boolean; error?: string }>;
+      onUpdateStatus: (callback: (status: { status: 'available' | 'downloading' | 'downloaded' | 'error'; version?: string; message?: string }) => void) => void;
       
       // Browser
       openInBrowser: (conversationId: string) => Promise<{ success: boolean; error?: string }>;

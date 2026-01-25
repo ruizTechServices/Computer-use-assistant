@@ -30,6 +30,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
   const claudeModels = models.filter(m => m.provider === 'claude');
   const openaiModels = models.filter(m => m.provider === 'openai');
   const ollamaModels = models.filter(m => m.provider === 'ollama');
+  const showOllama = ollamaModels.length > 0 || (ollamaStatus?.available ?? false);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -106,7 +107,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
       </button>
 
       {/* Subtle Ollama notice */}
-      {showOllamaNotice && (
+      {showOllamaNotice && showOllama && (
         <div className="ollama-notice">
           Ollama not running
         </div>
@@ -153,7 +154,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
           )}
 
           {/* Ollama Models */}
-          {ollamaModels.length > 0 && (
+          {showOllama && ollamaModels.length > 0 && (
             <div className="model-group">
               <div className="model-group-header">
                 <span className="provider-icon ollama">{getProviderIcon('ollama')}</span>
@@ -174,7 +175,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
           )}
 
           {/* Ollama not available */}
-          {ollamaModels.length === 0 && ollamaStatus && !ollamaStatus.available && (
+          {showOllama && ollamaModels.length === 0 && ollamaStatus && !ollamaStatus.available && (
             <div className="model-group ollama-unavailable">
               <div className="model-group-header">
                 <span className="provider-icon ollama">{getProviderIcon('ollama')}</span>

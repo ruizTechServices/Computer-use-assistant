@@ -4,10 +4,10 @@
 // =============================================================================
 
 import { app, BrowserWindow, globalShortcut, ipcMain, shell } from 'electron';
+import { autoUpdater } from 'electron-updater';
 import * as fs from 'fs';
 import * as path from 'path';
 import { configService } from '../services/config.service';
-import { claudeAPIService } from '../services/claude-api.service';
 import { filesystemService } from '../services/filesystem.service';
 import { localServerService } from '../services/local-server.service';
 import { llmProviderService } from '../services/llm-provider.service';
@@ -250,6 +250,55 @@ function setupIPCHandlers(): void {
     return { success: true };
   });
 
+  // Approve write_file previews
+  ipcMain.handle(IPC.APPROVE_WRITE_FILE, async (_event, filePath: string, content: string) => {
+    try {
+      const result = await filesystemService.writeFile(filePath, content);
+      if (!result.ok) {
+        return { success: false, error: result.message };
+      }
+      return { success: true, path: result.path };
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message };
+    }
+  });
+
+  // Update IPC handlers
+  ipcMain.handle(IPC.CHECK_FOR_UPDATES, async () => {
+    if (!app.isPackaged) {
+      return { success: false, error: 'Updates are available only in packaged builds.' };
+    }
+    try {
+      await autoUpdater.checkForUpdates();
+      return { success: true };
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle(IPC.DOWNLOAD_UPDATE, async () => {
+    if (!app.isPackaged) {
+      return { success: false, error: 'Updates are available only in packaged builds.' };
+    }
+    try {
+      await autoUpdater.downloadUpdate();
+      return { success: true };
+    } catch (error: unknown) {
+      const err = error as Error;
+      return { success: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle(IPC.INSTALL_UPDATE, async () => {
+    if (!app.isPackaged) {
+      return { success: false, error: 'Updates are available only in packaged builds.' };
+    }
+    autoUpdater.quitAndInstall();
+    return { success: true };
+  });
+
   // Get available models (Claude + Ollama)
   ipcMain.handle(IPC.GET_AVAILABLE_MODELS, async () => {
     try {
@@ -484,6 +533,7 @@ async function initializeApp(): Promise<void> {
 
   // Setup IPC
   setupIPCHandlers();
+  setupAutoUpdates();
   setupToolConfirmationHandler();
   setupAuthStateNotifications();
   setupOllamaStatusNotifications();
@@ -513,6 +563,45 @@ async function initializeApp(): Promise<void> {
     console.log('[DEBUG] Creating main window...');
     createMainWindow();
     // Window will show itself via ready-to-show event
+  }
+}
+
+function setupAutoUpdates(): void {
+  autoUpdater.autoDownload = false;
+
+  autoUpdater.on('update-available', (info) => {
+    mainWindow?.webContents.send(IPC.UPDATE_STATUS, {
+      status: 'available',
+      version: info.version,
+    });
+  });
+
+  autoUpdater.on('download-progress', (progress) => {
+    mainWindow?.webContents.send(IPC.UPDATE_STATUS, {
+      status: 'downloading',
+      version: progress.version,
+      message: `${Math.round(progress.percent)}%`,
+    });
+  });
+
+  autoUpdater.on('update-downloaded', (info) => {
+    mainWindow?.webContents.send(IPC.UPDATE_STATUS, {
+      status: 'downloaded',
+      version: info.version,
+    });
+  });
+
+  autoUpdater.on('error', (err) => {
+    mainWindow?.webContents.send(IPC.UPDATE_STATUS, {
+      status: 'error',
+      message: err.message,
+    });
+  });
+
+  if (app.isPackaged) {
+    autoUpdater.checkForUpdates().catch((error) => {
+      console.error('Auto update check failed:', error);
+    });
   }
 }
 

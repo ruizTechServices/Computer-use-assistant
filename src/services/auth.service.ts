@@ -3,7 +3,7 @@
 // Supabase authentication with Google OAuth for Electron
 // =============================================================================
 
-import { BrowserWindow, shell } from 'electron';
+import { BrowserWindow, shell, safeStorage } from 'electron';
 import { createClient, SupabaseClient, Session, User } from '@supabase/supabase-js';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -14,8 +14,8 @@ import { NucleusUserProfile, AuthState, CreditPackage, SubscriptionPlan } from '
 // Configuration 
 // -----------------------------------------------------------------------------
 
-const SUPABASE_URL = 'https://huyhgdsjpdjzokjwaspb.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh1eWhnZHNqcGRqem9randhc3BiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MTE0MDMxOTAsImV4cCI6MjAyNjk3OTE5MH0.pMuKDSfnGGYUkVD1TIlLKPNLZKBLJFN-_0HPMCDo9bI';
+const SUPABASE_URL = process.env.NUCLEUS_SUPABASE_URL || process.env.SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = process.env.NUCLEUS_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
 
 const AUTH_STATE_PATH = path.join(BASE_PATH, 'auth-state.json');
 const NUCLEUS_API_BASE = 'https://luis-ruiz.com/api/nucleus';
@@ -45,7 +45,7 @@ interface StoredAuthState {
 // -----------------------------------------------------------------------------
 
 class AuthService {
-  private supabase: SupabaseClient;
+  private supabase: SupabaseClient | null = null;
   private currentSession: Session | null = null;
   private currentUser: User | null = null;
   private nucleusProfile: NucleusUserProfile | null = null;
@@ -54,13 +54,7 @@ class AuthService {
   private isInitializing: boolean = true;
 
   constructor() {
-    this.supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: {
-        autoRefreshToken: true,
-        persistSession: false, // We handle persistence ourselves
-        detectSessionInUrl: false,
-      },
-    });
+    this.supabase = this.createSupabaseClient();
 
     // Load persisted session on startup
     this.loadPersistedSession();
@@ -76,11 +70,20 @@ class AuthService {
         const data = fs.readFileSync(AUTH_STATE_PATH, 'utf-8');
         const stored: StoredAuthState = JSON.parse(data);
         
-        if (stored.session?.access_token) {
+        const accessToken = this.decryptValue(stored.session?.access_token || null);
+        const refreshToken = this.decryptValue(stored.session?.refresh_token || null);
+
+        if (accessToken && refreshToken) {
+          const supabase = this.getSupabaseClient();
+          if (!supabase) {
+            this.clearPersistedSession();
+            return;
+          }
+
           // Restore session to Supabase client
-          const { data: sessionData, error } = await this.supabase.auth.setSession({
-            access_token: stored.session.access_token,
-            refresh_token: stored.session.refresh_token,
+          const { data: sessionData, error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
           });
 
           if (!error && sessionData.session) {
@@ -111,8 +114,8 @@ class AuthService {
 
       const state: StoredAuthState = {
         session: this.currentSession ? {
-          access_token: this.currentSession.access_token,
-          refresh_token: this.currentSession.refresh_token,
+          access_token: this.encryptValue(this.currentSession.access_token),
+          refresh_token: this.encryptValue(this.currentSession.refresh_token),
           expires_at: this.currentSession.expires_at,
         } : null,
         user: this.currentUser ? {
@@ -185,8 +188,13 @@ class AuthService {
 
   public async signInWithGoogle(): Promise<{ success: boolean; error?: string }> {
     try {
+      const supabase = this.getSupabaseClient();
+      if (!supabase) {
+        return { success: false, error: 'Supabase is not configured' };
+      }
+
       // Generate OAuth URL
-      const { data, error } = await this.supabase.auth.signInWithOAuth({
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
           redirectTo: OAUTH_REDIRECT_URL,
@@ -263,15 +271,44 @@ class AuthService {
     resolve: (value: { success: boolean; error?: string }) => void
   ): Promise<void> {
     try {
+      const supabase = this.getSupabaseClient();
+      if (!supabase) {
+        resolve({ success: false, error: 'Supabase is not configured' });
+        return;
+      }
+
       const urlObj = new URL(url);
+      const code = urlObj.searchParams.get('code');
       const accessToken = urlObj.searchParams.get('access_token');
       const refreshToken = urlObj.searchParams.get('refresh_token');
 
-      if (accessToken && refreshToken) {
-        console.log('[Auth] Tokens received, setting session...');
+      if (code) {
+        console.log('[Auth] Auth code received, exchanging for session...');
+        const { data: sessionData, error: sessionError } = await supabase.auth.exchangeCodeForSession(code);
 
-        // Set session in Supabase
-        const { data: sessionData, error: sessionError } = await this.supabase.auth.setSession({
+        if (!sessionError && sessionData.session) {
+          this.currentSession = sessionData.session;
+          this.currentUser = sessionData.user;
+          this.persistSession();
+          await this.fetchNucleusProfile();
+          this.notifyStateChange();
+
+          this.authWindow?.close();
+          this.authWindow = null;
+          resolve({ success: true });
+          return;
+        }
+
+        this.authWindow?.close();
+        this.authWindow = null;
+        resolve({ success: false, error: sessionError?.message || 'Failed to exchange auth code' });
+        return;
+      }
+
+      if (accessToken && refreshToken) {
+        console.log('[Auth] Tokens received, setting session (legacy flow)...');
+
+        const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
           access_token: accessToken,
           refresh_token: refreshToken,
         });
@@ -287,16 +324,15 @@ class AuthService {
           this.authWindow = null;
           resolve({ success: true });
           return;
-        } else {
-          this.authWindow?.close();
-          this.authWindow = null;
-          resolve({ success: false, error: sessionError?.message || 'Failed to set session' });
-          return;
         }
+
+        this.authWindow?.close();
+        this.authWindow = null;
+        resolve({ success: false, error: sessionError?.message || 'Failed to set session' });
+        return;
       }
 
-      // No tokens in URL
-      console.log('[Auth] Success URL but no tokens found');
+      console.log('[Auth] Success URL but no code or tokens found');
     } catch (error) {
       console.error('[Auth] Error handling success URL:', error);
       this.authWindow?.close();
@@ -311,7 +347,12 @@ class AuthService {
 
   public async signInWithPassword(email: string, password: string): Promise<{ success: boolean; error?: string }> {
     try {
-      const { data, error } = await this.supabase.auth.signInWithPassword({
+      const supabase = this.getSupabaseClient();
+      if (!supabase) {
+        return { success: false, error: 'Supabase is not configured' };
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
@@ -335,7 +376,12 @@ class AuthService {
 
   public async signUp(email: string, password: string): Promise<{ success: boolean; error?: string; needsConfirmation?: boolean }> {
     try {
-      const { data, error } = await this.supabase.auth.signUp({
+      const supabase = this.getSupabaseClient();
+      if (!supabase) {
+        return { success: false, error: 'Supabase is not configured' };
+      }
+
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
@@ -375,7 +421,12 @@ class AuthService {
 
   public async signOut(): Promise<{ success: boolean; error?: string }> {
     try {
-      const { error } = await this.supabase.auth.signOut();
+      const supabase = this.getSupabaseClient();
+      if (!supabase) {
+        return { success: false, error: 'Supabase is not configured' };
+      }
+
+      const { error } = await supabase.auth.signOut();
       
       if (error) {
         console.error('[Auth] Sign-out error:', error);
@@ -571,7 +622,12 @@ class AuthService {
     }
 
     try {
-      const { data, error } = await this.supabase.auth.refreshSession({
+      const supabase = this.getSupabaseClient();
+      if (!supabase) {
+        return false;
+      }
+
+      const { data, error } = await supabase.auth.refreshSession({
         refresh_token: this.currentSession.refresh_token,
       });
 
@@ -625,6 +681,57 @@ class AuthService {
 
   public getSubscriptionTier(): string {
     return this.nucleusProfile?.subscription_tier || 'free';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Supabase Client + Encryption
+  // ---------------------------------------------------------------------------
+
+  private createSupabaseClient(): SupabaseClient | null {
+    if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+      console.error('[Auth] Supabase configuration missing. Set NUCLEUS_SUPABASE_URL and NUCLEUS_SUPABASE_ANON_KEY.');
+      return null;
+    }
+
+    return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: {
+        autoRefreshToken: true,
+        persistSession: false,
+        detectSessionInUrl: false,
+        flowType: 'pkce',
+      },
+    });
+  }
+
+  private getSupabaseClient(): SupabaseClient | null {
+    if (!this.supabase) {
+      this.supabase = this.createSupabaseClient();
+    }
+    return this.supabase;
+  }
+
+  private encryptValue(value: string): string {
+    if (!safeStorage.isEncryptionAvailable()) {
+      return value;
+    }
+    const encrypted = safeStorage.encryptString(value);
+    return `enc:${encrypted.toString('base64')}`;
+  }
+
+  private decryptValue(value: string | null): string | null {
+    if (!value) return null;
+    if (!value.startsWith('enc:')) return value;
+    if (!safeStorage.isEncryptionAvailable()) {
+      console.warn('[Auth] Safe storage unavailable; cannot decrypt token.');
+      return null;
+    }
+    try {
+      const buffer = Buffer.from(value.slice(4), 'base64');
+      return safeStorage.decryptString(buffer);
+    } catch (error) {
+      console.warn('[Auth] Failed to decrypt stored token:', error);
+      return null;
+    }
   }
 }
 

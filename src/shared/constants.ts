@@ -15,6 +15,9 @@ export const CHATS_PATH = path.join(BASE_PATH, 'chats');
 export const INDEX_PATH = path.join(BASE_PATH, 'index');
 export const LOGS_PATH = path.join(BASE_PATH, 'logs');
 export const CONFIG_PATH = path.join(BASE_PATH, 'config.json');
+export const ARTIFACTS_PATH = path.join(BASE_PATH, 'artifacts');
+export const MEMORY_PATH = path.join(BASE_PATH, 'memory');
+export const SCRATCH_PATH = path.join(BASE_PATH, 'scratch');
 
 // -----------------------------------------------------------------------------
 // Default Configuration
@@ -36,7 +39,7 @@ export const DEFAULT_CONFIG = {
   screenCaptureBlurDefault: false,
   screenCaptureSaveToFileDefault: false,
   screenCaptureConsentAt: null,
-  authMode: 'own_keys' as const, // 'own_keys' | 'credits' | 'subscription'
+  authMode: 'credits' as const, // 'credits' | 'subscription'
 };
 
 // -----------------------------------------------------------------------------
@@ -54,7 +57,6 @@ export const SAFE_COMMANDS = [
   // Windows equivalents
   'dir',    // Windows equivalent of ls
   'type',   // Windows equivalent of cat
-  'cd',
   'cls',
   'ver',
   'where',
@@ -72,6 +74,7 @@ export const MODERATE_RISK_COMMANDS = [
   'chmod', 'chown',              // Permission changes
   'ps', 'kill', 'pkill',         // Process management
   'env', 'export',               // Environment
+  'rm',                          // Deletion (needs confirmation)
   'npm', 'yarn', 'pnpm',         // Package managers
   'pip', 'pip3',                 // Python packages
   'brew', 'apt', 'yum',          // System packages
@@ -80,6 +83,7 @@ export const MODERATE_RISK_COMMANDS = [
   // Windows-specific moderate risk
   'copy', 'xcopy', 'robocopy',
   'move', 'rename', 'del', 'erase',
+  'remove-item',
   'rmdir', 'rd', 'mkdir',
   'attrib', 'icacls', 'takeown',
   'tasklist', 'taskkill',
@@ -104,6 +108,7 @@ export const BLOCKED_COMMANDS = [
 
 // Patterns that indicate dangerous operations
 export const BLOCKED_PATTERNS = [
+  /rm\s+-rf\b/i,                // rm -rf
   /rm\s+(-[rf]+\s+)*\//i,       // rm with root path
   />\s*\/dev\//i,               // Redirecting to devices
   /\|\s*sh\b/i,                 // Piping to shell
@@ -195,6 +200,11 @@ export const IPC = {
   SAVE_CONFIG: 'save-config',
   TOOL_CONFIRM_REQUEST: 'tool-confirmation-request',
   TOOL_CONFIRM_RESPONSE: 'tool-confirmation-response',
+  APPROVE_WRITE_FILE: 'approve-write-file',
+  CHECK_FOR_UPDATES: 'check-for-updates',
+  DOWNLOAD_UPDATE: 'download-update',
+  INSTALL_UPDATE: 'install-update',
+  UPDATE_STATUS: 'update-status',
   OPEN_IN_BROWSER: 'open-in-browser',
   TOGGLE_WINDOW: 'toggle-window',
   HIDE_WINDOW: 'hide-window',

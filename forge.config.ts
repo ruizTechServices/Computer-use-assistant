@@ -4,9 +4,13 @@ import { MakerZIP } from '@electron-forge/maker-zip';
 import { MakerDeb } from '@electron-forge/maker-deb';
 import { MakerDMG } from '@electron-forge/maker-dmg';
 import { WebpackPlugin } from '@electron-forge/plugin-webpack';
+import { PublisherGithub } from '@electron-forge/publisher-github';
 import { mainConfig } from './webpack.main.config';
 import { rendererConfig } from './webpack.renderer.config';
 import { preloadConfig } from './webpack.preload.config';
+
+const githubOwner = process.env.GITHUB_OWNER;
+const githubRepo = process.env.GITHUB_REPO;
 
 const config: ForgeConfig = {
   packagerConfig: {
@@ -16,13 +20,24 @@ const config: ForgeConfig = {
     executableName: 'nucleus-bot',
     appBundleId: 'com.ruiztechservices.nucleus-bot',
     appCategoryType: 'public.app-category.productivity',
-    osxSign: {},
+    osxSign: {
+      identity: process.env.APPLE_CODESIGN_IDENTITY,
+    },
+    osxNotarize: process.env.APPLE_ID && process.env.APPLE_APP_SPECIFIC_PASSWORD && process.env.APPLE_TEAM_ID
+      ? {
+          appleId: process.env.APPLE_ID,
+          appleIdPassword: process.env.APPLE_APP_SPECIFIC_PASSWORD,
+          teamId: process.env.APPLE_TEAM_ID,
+        }
+      : undefined,
   },
   rebuildConfig: {},
   makers: [
     new MakerSquirrel({
       name: 'nucleus_bot',
       setupIcon: './assets/icon.ico',
+      certificateFile: process.env.WINDOWS_CERTIFICATE_FILE,
+      certificatePassword: process.env.WINDOWS_CERTIFICATE_PASSWORD,
     }),
     new MakerZIP({}, ['darwin']),
     new MakerDMG({
@@ -65,6 +80,17 @@ const config: ForgeConfig = {
       },
     }),
   ],
+  publishers: githubOwner && githubRepo
+    ? [
+        new PublisherGithub({
+          repository: {
+            owner: githubOwner,
+            name: githubRepo,
+          },
+          prerelease: false,
+        }),
+      ]
+    : [],
 };
 
 export default config;

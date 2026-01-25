@@ -6,6 +6,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { safeStorage } from 'electron';
 import { 
   AppConfig, 
   SubscriptionInfo 
@@ -16,6 +17,9 @@ import {
   CHATS_PATH, 
   INDEX_PATH, 
   LOGS_PATH,
+  ARTIFACTS_PATH,
+  MEMORY_PATH,
+  SCRATCH_PATH,
   DEFAULT_CONFIG 
 } from '../shared/constants';
 
@@ -50,13 +54,23 @@ class ConfigService {
   }
 
   private ensureDirectories(): void {
-    const directories = [BASE_PATH, CHATS_PATH, INDEX_PATH, LOGS_PATH];
+    const directories = [
+      BASE_PATH,
+      CHATS_PATH,
+      INDEX_PATH,
+      LOGS_PATH,
+      ARTIFACTS_PATH,
+      MEMORY_PATH,
+      SCRATCH_PATH,
+    ];
     
     for (const dir of directories) {
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
     }
+
+    this.ensureWorkspaceReadme();
   }
 
   private migrateLegacyData(): void {
@@ -83,8 +97,19 @@ class ConfigService {
   async loadConfig(): Promise<AppConfig> {
     try {
       const content = fs.readFileSync(CONFIG_PATH, 'utf-8');
-      const loaded = JSON.parse(content);
-      this.config = { ...DEFAULT_CONFIG, ...loaded };
+      const loaded = JSON.parse(content) as Partial<AppConfig>;
+      const decrypted = {
+        ...loaded,
+        apiKey: this.decryptValue(loaded.apiKey ?? null),
+        openaiApiKey: this.decryptValue(loaded.openaiApiKey ?? null),
+      };
+      const merged = { ...DEFAULT_CONFIG, ...decrypted };
+
+      if (merged.authMode !== 'credits' && merged.authMode !== 'subscription') {
+        merged.authMode = DEFAULT_CONFIG.authMode;
+      }
+
+      this.config = merged;
       return this.config;
     } catch (error) {
       console.error('Failed to load config:', error);
@@ -99,7 +124,12 @@ class ConfigService {
     }
 
     try {
-      fs.writeFileSync(CONFIG_PATH, JSON.stringify(this.config, null, 2));
+      const toSave: AppConfig = {
+        ...this.config,
+        apiKey: this.encryptValue(this.config.apiKey),
+        openaiApiKey: this.encryptValue(this.config.openaiApiKey),
+      };
+      fs.writeFileSync(CONFIG_PATH, JSON.stringify(toSave, null, 2));
     } catch (error) {
       console.error('Failed to save config:', error);
       throw error;
@@ -108,6 +138,41 @@ class ConfigService {
 
   getConfig(): AppConfig {
     return { ...this.config };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Encryption Helpers
+  // ---------------------------------------------------------------------------
+
+  private encryptValue(value: string | null): string | null {
+    if (!value) return null;
+    if (value.startsWith('enc:')) return value;
+
+    if (!safeStorage.isEncryptionAvailable()) {
+      console.warn('Safe storage encryption not available; storing in plaintext.');
+      return value;
+    }
+
+    const encrypted = safeStorage.encryptString(value);
+    return `enc:${encrypted.toString('base64')}`;
+  }
+
+  private decryptValue(value: string | null): string | null {
+    if (!value) return null;
+    if (!value.startsWith('enc:')) return value;
+
+    if (!safeStorage.isEncryptionAvailable()) {
+      console.warn('Safe storage encryption not available; cannot decrypt stored value.');
+      return null;
+    }
+
+    try {
+      const buffer = Buffer.from(value.slice(4), 'base64');
+      return safeStorage.decryptString(buffer);
+    } catch (error) {
+      console.warn('Failed to decrypt stored value:', error);
+      return null;
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -213,7 +278,7 @@ class ConfigService {
   // ---------------------------------------------------------------------------
 
   needsSetup(): boolean {
-    return !this.hasApiKey();
+    return this.config.authMode !== 'credits' && this.config.authMode !== 'subscription';
   }
 
   getBasePath(): string {
@@ -222,6 +287,35 @@ class ConfigService {
 
   getChatsPath(): string {
     return CHATS_PATH;
+  }
+
+  private ensureWorkspaceReadme(): void {
+    const readmePath = path.join(BASE_PATH, 'README.md');
+    if (fs.existsSync(readmePath)) {
+      return;
+    }
+
+    const content = `# Nucleus Bot Workspace
+
+This folder is used by Nucleus Bot to store local data.
+
+## Structure
+
+- chats/      Conversation history (markdown)
+- index/      Conversation index
+- logs/       Execution and audit logs
+- artifacts/  Generated assets
+- memory/     Long-term memory (future use)
+- scratch/    Temporary files and drafts
+
+You can safely delete this folder to reset local data.
+`;
+
+    try {
+      fs.writeFileSync(readmePath, content, 'utf-8');
+    } catch (error) {
+      console.warn('Failed to create workspace README:', error);
+    }
   }
 }
 

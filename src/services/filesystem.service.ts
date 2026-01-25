@@ -5,7 +5,6 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import * as os from 'os';
 import { v4 as uuidv4 } from 'uuid';
 import matter from 'gray-matter';
 import { 
@@ -16,6 +15,7 @@ import {
   ToolCall 
 } from '../shared/types';
 import { CHATS_PATH, INDEX_PATH } from '../shared/constants';
+import { workspaceSandbox } from './sandbox.service';
 
 class FilesystemService {
   private indexPath: string;
@@ -162,6 +162,17 @@ class FilesystemService {
       title: parsed.data.title,
       updated: parsed.data.updated,
     });
+  }
+
+  async saveConversation(
+    conversationId: string,
+    exchange: {
+      user: string;
+      assistant: string;
+      toolCalls?: ToolCall[];
+    }
+  ): Promise<void> {
+    await this.appendToConversation(conversationId, exchange);
   }
 
   private async maybeRenameFile(
@@ -466,13 +477,9 @@ class FilesystemService {
 
   async readFile(filePath: string): Promise<string> {
     try {
-      // Security: ensure path is within allowed directories
-      const resolvedPath = path.resolve(filePath);
-      const homeDir = require('os').homedir();
-      
-      // Allow reading from home directory and below
-      if (!resolvedPath.startsWith(homeDir)) {
-        return `Error: Access denied to path outside home directory`;
+      const resolvedPath = workspaceSandbox.resolveSafePath(filePath);
+      if (!resolvedPath) {
+        return 'Error: Access denied to path outside workspace.';
       }
 
       if (!fs.existsSync(resolvedPath)) {
@@ -524,21 +531,9 @@ class FilesystemService {
     content: string
   ): Promise<{ ok: boolean; path?: string; message: string }> {
     try {
-      const homeDir = os.homedir();
-      let resolvedPath = filePath;
-
-      if (filePath.startsWith('~')) {
-        resolvedPath = path.join(homeDir, filePath.slice(1));
-      } else if (!path.isAbsolute(filePath)) {
-        resolvedPath = path.join(homeDir, 'Desktop', filePath);
-      }
-
-      resolvedPath = path.resolve(resolvedPath);
-
-      // Restrict to home directory only
-      const relative = path.relative(homeDir, resolvedPath);
-      if (relative.startsWith('..') || path.isAbsolute(relative)) {
-        return { ok: false, message: 'Error: Access denied (path outside home directory).' };
+      const resolvedPath = workspaceSandbox.resolveSafePath(filePath);
+      if (!resolvedPath) {
+        return { ok: false, message: 'Error: Access denied (path outside workspace).' };
       }
 
       const dir = path.dirname(resolvedPath);

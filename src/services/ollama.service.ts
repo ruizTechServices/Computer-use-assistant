@@ -228,7 +228,7 @@ Some commands may require user confirmation based on security settings.`,
       },
       {
         name: 'read_file',
-        description: 'Read the contents of a file. Can read any file within the user\'s home directory.',
+        description: 'Read the contents of a file within the Nucleus workspace (~/.nucleus-bot).',
         input_schema: {
           type: 'object',
           properties: {
@@ -275,16 +275,16 @@ Returns matching snippets with context.`,
       },
       {
         name: 'write_file',
-        description: `Create or overwrite a file inside the user's home directory.
+        description: `Create or overwrite a file inside the Nucleus workspace (~/.nucleus-bot).
 - Handles special characters, quotes, and newlines safely
-- Default location is Desktop if no full path provided
-- Rejects paths outside the user's home directory`,
+- Default location is workspace scratch if no full path provided
+- Rejects paths outside the workspace`,
         input_schema: {
           type: 'object',
           properties: {
             path: {
               type: 'string',
-              description: 'File path. Absolute under home (C:\\Users\\...); relative defaults to Desktop; "~" expands to home'
+              description: 'File path. Absolute under workspace; relative defaults to workspace scratch; "~" expands to home'
             },
             content: {
               type: 'string',
@@ -293,6 +293,11 @@ Returns matching snippets with context.`,
             open_after_create: {
               type: 'boolean',
               description: 'Optional: open the file after creation (use only when user explicitly asked)'
+            },
+            preview: {
+              type: 'boolean',
+              description: 'Preview the write without creating or overwriting the file',
+              default: false,
             }
           },
           required: ['path', 'content']
@@ -499,8 +504,8 @@ Returns matching snippets with context.`,
 2. **read_file** - Read file contents from the filesystem
 
 3. **write_file** - Create or overwrite files
-   - Only writes under the user's home directory
-   - Defaults to Desktop for relative paths
+   - Only writes under the workspace (~/.nucleus-bot)
+   - Defaults to workspace scratch for relative paths
 
 4. **search_chat_history** - Search past conversations
    - Chat history: ${chatsPath}
@@ -584,6 +589,7 @@ Returns matching snippets with context.`,
 
       case 'read_file': {
         const filePath = input.path as string;
+        tc.filesRead = [filePath];
         output = await filesystemService.readFile(filePath);
         tc.status = 'completed';
         break;
@@ -609,11 +615,23 @@ Returns matching snippets with context.`,
         const filePath = input.path as string;
         const content = input.content as string;
         const openAfterCreate = input.open_after_create as boolean | undefined;
+        const preview = Boolean(input.preview);
+
+        if (preview) {
+          output = JSON.stringify({
+            preview: true,
+            path: filePath,
+            content,
+          });
+          tc.status = 'completed';
+          break;
+        }
 
         const result = await filesystemService.writeFile(filePath, content);
         let message = result.message;
 
         if (result.ok && result.path) {
+          tc.filesWritten = [result.path];
           const shouldOpen = openAfterCreate ?? configService.getConfig().autoOpenCreatedFiles;
           if (shouldOpen) {
             const openError = await shell.openPath(result.path);
