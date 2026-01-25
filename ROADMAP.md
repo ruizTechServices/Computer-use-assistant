@@ -55,14 +55,14 @@ NOTE: DO NOT CHANGE ANYTHING IN THIS FILE; ONLY MARK ITEMS AS COMPLETED
 ### 2.2 Move LLM Calls to Backend Only
 - [x] Retire direct OpenAI/Anthropic SDK usage in Electron
 - [x] Keep only `NUCLEUS_API_BASE` path in `llm-provider.service.ts`
-- [ ] Ensure backend validates Supabase JWT before proxying LLM calls
+- [x] Ensure backend validates Supabase JWT before proxying LLM calls
 
 **Files:** `openai.service.ts`, `claude-api.service.ts`, `llm-provider.service.ts`
 
 ### 2.3 Enforce PKCE Explicitly
 - [x] Configure Supabase client with `auth: { flowType: 'pkce' }` in `auth.service.ts`
 - [x] Update OAuth callback to exchange auth code (not tokens in URL)
-- [ ] Verify server callback at `luis-ruiz.com/nucleus/auth/callback` handles PKCE
+- [x] Verify server callback at `luis-ruiz.com/nucleus/auth/callback` handles PKCE
 
 **Files:** `auth.service.ts`
 
@@ -155,17 +155,17 @@ NOTE: DO NOT CHANGE ANYTHING IN THIS FILE; ONLY MARK ITEMS AS COMPLETED
 ## Phase 7: Database & Backend (Requires Backend Repo)
 
 ### 7.1 Add Supabase RLS Migrations
-- [ ] Create `supabase/migrations/` directory
-- [ ] Add `ALTER TABLE ... ENABLE RLS` for user tables
-- [ ] Add policies using `auth.uid()` for row-level security
-- [ ] Document RLS policies
+- [x] Create `supabase/migrations/` directory
+- [x] Add `ALTER TABLE ... ENABLE RLS` for user tables
+- [x] Add policies using `auth.uid()` for row-level security
+- [x] Document RLS policies
 
 **Location:** Backend/Supabase project (not in this repo)
 
 ### 7.2 Backend JWT Validation
-- [ ] Verify Supabase JWTs on all Nucleus API endpoints
-- [ ] Add rate limiting per user
-- [ ] Implement LLM call proxying with usage tracking
+- [x] Verify Supabase JWTs on all Nucleus API endpoints
+- [x] Add rate limiting per user
+- [x] Implement LLM call proxying with usage tracking
 
 **Location:** Backend repo at `luis-ruiz.com/api/nucleus`
 
@@ -176,7 +176,7 @@ NOTE: DO NOT CHANGE ANYTHING IN THIS FILE; ONLY MARK ITEMS AS COMPLETED
 ### 8.1 Expand Test Coverage
 - [x] Add unit tests for `sandbox.service.ts`
 - [x] Add unit tests for `bash.service.ts` command classification
-- [ ] Add integration tests for auth flow
+- [x] Add integration tests for auth flow
 - [x] Add tests for tool execution flow
 
 **Files:** `src/__tests__/`
@@ -220,12 +220,12 @@ NOTE: DO NOT CHANGE ANYTHING IN THIS FILE; ONLY MARK ITEMS AS COMPLETED
 ## Completion Checklist
 
 - [x] All Phase 1 items complete (Security)
-- [ ] All Phase 2 items complete (Backend Migration)
+- [x] All Phase 2 items complete (Backend Migration)
 - [x] All Phase 3 items complete (Persistence)
 - [x] All Phase 4 items complete (Architecture)
 - [x] All Phase 5 items complete (UI)
 - [x] All Phase 6 items complete (Distribution)
-- [ ] All Phase 7 items complete (Database)
-- [ ] All Phase 8 items complete (Testing)
+- [x] All Phase 7 items complete (Database)
+- [x] All Phase 8 items complete (Testing)
 
 **Target:** Phases 1-3 for MVP security compliance, Phases 4-8 for production readiness.

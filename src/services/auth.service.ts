@@ -210,6 +210,13 @@ class AuthService {
 
       // Open OAuth flow in a new window
       return new Promise((resolve) => {
+        let resolved = false;
+        const resolveOnce = (value: { success: boolean; error?: string }) => {
+          if (resolved) return;
+          resolved = true;
+          resolve(value);
+        };
+
         this.authWindow = new BrowserWindow({
           width: 500,
           height: 700,
@@ -225,17 +232,17 @@ class AuthService {
 
         // Listen for navigation to success URL
         this.authWindow.webContents.on('will-navigate', async (event, url) => {
-          await this.handleOAuthCallback(event, url, resolve);
+          await this.handleOAuthCallback(event, url, resolveOnce);
         });
 
         this.authWindow.webContents.on('will-redirect', async (event, url) => {
-          await this.handleOAuthCallback(event, url, resolve);
+          await this.handleOAuthCallback(event, url, resolveOnce);
         });
 
         // Also check after page loads (for when tokens are in URL params)
         this.authWindow.webContents.on('did-navigate', async (_event, url) => {
           if (url.startsWith(OAUTH_SUCCESS_URL)) {
-            await this.handleSuccessUrl(url, resolve);
+            await this.handleSuccessUrl(url, resolveOnce);
           }
         });
 
@@ -243,7 +250,7 @@ class AuthService {
         this.authWindow.on('closed', () => {
           this.authWindow = null;
           // If we get here without resolving, user closed the window
-          resolve({ success: false, error: 'Auth window closed by user' });
+          resolveOnce({ success: false, error: 'Auth window closed by user' });
         });
       });
     } catch (error) {
@@ -271,9 +278,15 @@ class AuthService {
     resolve: (value: { success: boolean; error?: string }) => void
   ): Promise<void> {
     try {
+      const finalize = (value: { success: boolean; error?: string }) => {
+        resolve(value);
+        this.authWindow?.close();
+        this.authWindow = null;
+      };
+
       const supabase = this.getSupabaseClient();
       if (!supabase) {
-        resolve({ success: false, error: 'Supabase is not configured' });
+        finalize({ success: false, error: 'Supabase is not configured' });
         return;
       }
 
@@ -293,15 +306,11 @@ class AuthService {
           await this.fetchNucleusProfile();
           this.notifyStateChange();
 
-          this.authWindow?.close();
-          this.authWindow = null;
-          resolve({ success: true });
+          finalize({ success: true });
           return;
         }
 
-        this.authWindow?.close();
-        this.authWindow = null;
-        resolve({ success: false, error: sessionError?.message || 'Failed to exchange auth code' });
+        finalize({ success: false, error: sessionError?.message || 'Failed to exchange auth code' });
         return;
       }
 
@@ -320,24 +329,21 @@ class AuthService {
           await this.fetchNucleusProfile();
           this.notifyStateChange();
 
-          this.authWindow?.close();
-          this.authWindow = null;
-          resolve({ success: true });
+          finalize({ success: true });
           return;
         }
 
-        this.authWindow?.close();
-        this.authWindow = null;
-        resolve({ success: false, error: sessionError?.message || 'Failed to set session' });
+        finalize({ success: false, error: sessionError?.message || 'Failed to set session' });
         return;
       }
 
       console.log('[Auth] Success URL but no code or tokens found');
+      finalize({ success: false, error: 'Missing auth code or tokens' });
     } catch (error) {
       console.error('[Auth] Error handling success URL:', error);
+      resolve({ success: false, error: (error as Error).message });
       this.authWindow?.close();
       this.authWindow = null;
-      resolve({ success: false, error: (error as Error).message });
     }
   }
 
