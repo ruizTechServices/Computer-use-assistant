@@ -157,11 +157,27 @@ function positionWindowBottomRight(): void {
 // ---------------------------------------------------------------------------
 
 function setupIPCHandlers(): void {
-  // Send message to LLM (Claude or Ollama)
+  // Send message to LLM (Claude, Ollama, or Nucleus API)
   ipcMain.handle(IPC.SEND_MESSAGE, async (_event, message: string, conversationId: string, model?: ModelInfo) => {
     try {
       const result = await llmProviderService.sendMessage(message, conversationId, model);
-      return { success: true, ...result };
+      
+      // Check for error codes (e.g., INSUFFICIENT_CREDITS)
+      if (result.errorCode) {
+        return {
+          success: false,
+          error: result.errorDetails ? (result.errorDetails as { message?: string }).message || result.errorCode : result.errorCode,
+          errorCode: result.errorCode,
+          errorDetails: result.errorDetails,
+          conversationId: result.conversationId,
+          model: result.model,
+        };
+      }
+      
+      return { 
+        success: true, 
+        ...result,
+      };
     } catch (error: unknown) {
       const err = error as Error;
       return { success: false, error: err.message };

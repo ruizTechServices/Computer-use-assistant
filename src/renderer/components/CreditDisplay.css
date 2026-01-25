@@ -1,0 +1,153 @@
+/* =============================================================================
+   CREDIT DISPLAY STYLES - nucleus-bot
+   ============================================================================= */
+
+.credit-display {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-sm);
+}
+
+/* Loading state */
+.credit-display.loading {
+  padding: var(--space-sm) var(--space-md);
+}
+
+.credit-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+/* Sign in button */
+.credit-display.sign-in {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-md);
+  background: var(--accent-muted);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.credit-display.sign-in:hover {
+  background: var(--accent);
+  color: white;
+}
+
+/* Pro badge */
+.credit-display.pro {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-md);
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  border-radius: var(--radius-full);
+  color: white;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.credit-display.pro svg {
+  color: white;
+}
+
+.pro-label {
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Credits display */
+.credit-display.credits {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  padding: 2px;
+}
+
+.credit-display.credits .credit-info {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-full);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  transition: all var(--transition-fast);
+}
+
+.credit-display.credits .credit-info:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.credit-display.credits .credit-amount {
+  min-width: 20px;
+  text-align: center;
+}
+
+/* Low credits warning */
+.credit-display.credits.low .credit-info {
+  color: var(--warning);
+}
+
+.credit-display.credits.low .credit-info svg {
+  color: var(--warning);
+}
+
+/* Empty credits */
+.credit-display.credits.empty {
+  border-color: var(--error);
+}
+
+.credit-display.credits.empty .credit-info {
+  color: var(--error);
+}
+
+.credit-display.credits.empty .credit-info svg {
+  color: var(--error);
+  animation: pulse 1.5s infinite;
+}
+
+/* Refresh button */
+.credit-display.credits .refresh-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  color: var(--text-muted);
+  transition: all var(--transition-fast);
+}
+
+.credit-display.credits .refresh-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.credit-display.credits .refresh-btn:active svg {
+  animation: spin 0.5s ease;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}

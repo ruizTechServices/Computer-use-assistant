@@ -1,20 +1,51 @@
 // =============================================================================
 // CHAT MODAL COMPONENT - nucleus-bot
-// Main chat interface
+// Main chat interface with credit display integration
 // =============================================================================
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import MessageBubble from './MessageBubble';
 import TypingIndicator from './TypingIndicator';
 import ModelSelector from './ModelSelector';
-import { Message, ToolCall, ModelInfo, OllamaStatus } from '../../shared/types';
+import CreditDisplay from './CreditDisplay';
+import { 
+  Message, 
+  ToolCall, 
+  ModelInfo, 
+  OllamaStatus, 
+  AuthState, 
+  AuthMode,
+  NucleusInsufficientCreditsError 
+} from '../../shared/types';
 import './ChatModal.css';
+
+// Data for insufficient credits modal
+interface InsufficientCreditsData {
+  creditsNeeded: number;
+  creditsAvailable: number;
+  modelName: string;
+}
 
 interface ChatModalProps {
   onOpenSettings: () => void;
+  // Auth integration
+  authState: AuthState;
+  authMode: AuthMode;
+  onSignInClick: () => void;
+  onBuyCreditsClick: () => void;
+  onInsufficientCredits: (data: InsufficientCreditsData) => void;
+  onRefreshCredits: () => void;
 }
 
-const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
+const ChatModal: React.FC<ChatModalProps> = ({ 
+  onOpenSettings,
+  authState,
+  authMode,
+  onSignInClick,
+  onBuyCreditsClick,
+  onInsufficientCredits,
+  onRefreshCredits,
+}) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -189,8 +220,24 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
           model: result.model,
         };
         setMessages(prev => [...prev, assistantMsg]);
+        
+        // Refresh credits after successful message (if using credits mode)
+        if (authMode === 'credits' && authState.isAuthenticated) {
+          onRefreshCredits();
+        }
+      } else if (result.errorCode === 'INSUFFICIENT_CREDITS') {
+        // Handle insufficient credits error (402)
+        const errorDetails = result.errorDetails as NucleusInsufficientCreditsError['details'];
+        onInsufficientCredits({
+          creditsNeeded: errorDetails?.credits_needed || 1,
+          creditsAvailable: errorDetails?.credits_available || 0,
+          modelName: errorDetails?.model || selectedModel?.name || 'Unknown Model',
+        });
+        
+        // Remove the optimistic user message since it wasn't sent
+        setMessages(prev => prev.filter(m => m.id !== userMsgObj.id));
       } else {
-        // Error response
+        // Other error response
         const errorMsg: Message = {
           id: (Date.now() + 1).toString(),
           role: 'assistant',
@@ -327,6 +374,9 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
     setShowHistory(!showHistory);
   };
 
+  // Should show credit display? Only in credits mode
+  const showCreditDisplay = authMode === 'credits' || authMode === 'subscription';
+
   return (
     <div className="chat-modal">
       {/* Header */}
@@ -359,6 +409,16 @@ const ChatModal: React.FC<ChatModalProps> = ({ onOpenSettings }) => {
         </div>
 
         <div className="header-right no-drag">
+          {/* Credit Display - show when using credits/subscription mode */}
+          {showCreditDisplay && (
+            <CreditDisplay
+              authState={authState}
+              onSignInClick={onSignInClick}
+              onBuyCreditsClick={onBuyCreditsClick}
+              onRefresh={onRefreshCredits}
+            />
+          )}
+          
           <button 
             className="icon-btn"
             onClick={handleOpenInBrowser}

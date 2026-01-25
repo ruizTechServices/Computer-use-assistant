@@ -153,6 +153,8 @@ declare global {
         conversationId?: string;
         model?: ModelInfo;
         error?: string;
+        errorCode?: string; // e.g., 'INSUFFICIENT_CREDITS'
+        errorDetails?: unknown; // Additional error details
       }>;
       
       // Conversations
