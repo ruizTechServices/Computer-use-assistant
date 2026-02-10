@@ -231,4 +231,19 @@ export const IPC = {
 // Nucleus API Configuration
 // -----------------------------------------------------------------------------
 
-export const NUCLEUS_API_BASE = 'https://luis-ruiz.com/api/nucleus';
+const NUCLEUS_DEFAULT_SITE_URL = 'https://luis-ruiz.com';
+
+/** Base URL for the Nucleus host site (configurable via NUCLEUS_SITE_URL env var). */
+export const NUCLEUS_SITE_URL = process.env.NUCLEUS_SITE_URL || NUCLEUS_DEFAULT_SITE_URL;
+
+/** Nucleus API base (derived from NUCLEUS_SITE_URL). */
+export const NUCLEUS_API_BASE = `${NUCLEUS_SITE_URL}/api/nucleus`;
+
+/** OAuth callback URL for Supabase auth redirect. */
+export const NUCLEUS_OAUTH_REDIRECT_URL = `${NUCLEUS_SITE_URL}/nucleus/auth/callback`;
+
+/** OAuth success URL (tokens/code delivered here). */
+export const NUCLEUS_OAUTH_SUCCESS_URL = `${NUCLEUS_SITE_URL}/nucleus/auth/callback/success`;
+
+/** Contact/support page URL. */
+export const NUCLEUS_SUPPORT_URL = `${NUCLEUS_SITE_URL}/contact`;

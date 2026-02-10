@@ -6,16 +6,13 @@
 
 import { ModelInfo, OllamaStatus, ToolCall } from '../shared/types';
 import { authService } from './auth.service';
-import { CLAUDE_MODELS, OPENAI_MODELS, DEFAULT_CLAUDE_MODEL, OLLAMA_STATUS_CHECK_INTERVAL } from '../shared/constants';
+import { CLAUDE_MODELS, OPENAI_MODELS, DEFAULT_CLAUDE_MODEL, OLLAMA_STATUS_CHECK_INTERVAL, NUCLEUS_API_BASE } from '../shared/constants';
 import { filesystemService } from './filesystem.service';
 import { toolLogger } from './tool-logger.service';
 
 // -----------------------------------------------------------------------------
 // Types
 // -----------------------------------------------------------------------------
-
-// Nucleus API base URL
-const NUCLEUS_API_BASE = 'https://luis-ruiz.com/api/nucleus';
 
 export interface SendMessageResult {
   response: string;

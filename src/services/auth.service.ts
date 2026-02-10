@@ -7,7 +7,7 @@ import { BrowserWindow, shell, safeStorage } from 'electron';
 import { createClient, SupabaseClient, Session, User } from '@supabase/supabase-js';
 import * as fs from 'fs';
 import * as path from 'path';
-import { BASE_PATH } from '../shared/constants';
+import { BASE_PATH, NUCLEUS_API_BASE, NUCLEUS_OAUTH_REDIRECT_URL, NUCLEUS_OAUTH_SUCCESS_URL, NUCLEUS_SITE_URL } from '../shared/constants';
 import { NucleusUserProfile, AuthState, CreditPackage, SubscriptionPlan } from '../shared/types';
 
 // -----------------------------------------------------------------------------
@@ -18,11 +18,6 @@ const SUPABASE_URL = process.env.NUCLEUS_SUPABASE_URL || process.env.SUPABASE_UR
 const SUPABASE_ANON_KEY = process.env.NUCLEUS_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
 
 const AUTH_STATE_PATH = path.join(BASE_PATH, 'auth-state.json');
-const NUCLEUS_API_BASE = 'https://luis-ruiz.com/api/nucleus';
-
-// OAuth callback URL - server handles code exchange and redirects with tokens
-const OAUTH_REDIRECT_URL = 'https://luis-ruiz.com/nucleus/auth/callback';
-const OAUTH_SUCCESS_URL = 'https://luis-ruiz.com/nucleus/auth/callback/success';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -197,7 +192,7 @@ class AuthService {
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: OAUTH_REDIRECT_URL,
+          redirectTo: NUCLEUS_OAUTH_REDIRECT_URL,
           skipBrowserRedirect: true, // We'll handle the redirect ourselves
         },
       });
@@ -241,7 +236,7 @@ class AuthService {
 
         // Also check after page loads (for when tokens are in URL params)
         this.authWindow.webContents.on('did-navigate', async (_event, url) => {
-          if (url.startsWith(OAUTH_SUCCESS_URL)) {
+          if (url.startsWith(NUCLEUS_OAUTH_SUCCESS_URL)) {
             await this.handleSuccessUrl(url, resolveOnce);
           }
         });
@@ -267,7 +262,7 @@ class AuthService {
     console.log('[Auth] Navigation detected:', url);
 
     // Check if this is our success URL with tokens
-    if (url.startsWith(OAUTH_SUCCESS_URL)) {
+    if (url.startsWith(NUCLEUS_OAUTH_SUCCESS_URL)) {
       event.preventDefault();
       await this.handleSuccessUrl(url, resolve);
     }
@@ -391,7 +386,7 @@ class AuthService {
         email,
         password,
         options: {
-          emailRedirectTo: OAUTH_REDIRECT_URL,
+          emailRedirectTo: NUCLEUS_OAUTH_REDIRECT_URL,
         },
       });
 
@@ -551,8 +546,8 @@ class AuthService {
         },
         body: JSON.stringify({
           package_id: packageId,
-          success_url: `${NUCLEUS_API_BASE.replace('/api/nucleus', '')}/nucleus/purchase/success`,
-          cancel_url: `${NUCLEUS_API_BASE.replace('/api/nucleus', '')}/nucleus/purchase/cancel`,
+          success_url: `${NUCLEUS_SITE_URL}/nucleus/purchase/success`,
+          cancel_url: `${NUCLEUS_SITE_URL}/nucleus/purchase/cancel`,
         }),
       });
 
@@ -589,8 +584,8 @@ class AuthService {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          success_url: `${NUCLEUS_API_BASE.replace('/api/nucleus', '')}/nucleus/subscription/success`,
-          cancel_url: `${NUCLEUS_API_BASE.replace('/api/nucleus', '')}/nucleus/subscription/cancel`,
+          success_url: `${NUCLEUS_SITE_URL}/nucleus/subscription/success`,
+          cancel_url: `${NUCLEUS_SITE_URL}/nucleus/subscription/cancel`,
         }),
       });
 
