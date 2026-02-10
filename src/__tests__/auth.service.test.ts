@@ -2,6 +2,7 @@ import { EventEmitter } from 'events';
 import os from 'os';
 import path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NUCLEUS_OAUTH_SUCCESS_URL } from '../shared/constants';
 
 let latestWindow: MockBrowserWindow | null = null;
 
@@ -122,7 +123,7 @@ describe('AuthService OAuth flow', () => {
     latestWindow?.webContents.emit(
       'will-navigate',
       event,
-      'https://luis-ruiz.com/nucleus/auth/callback/success?code=test-code'
+      `${NUCLEUS_OAUTH_SUCCESS_URL}?code=test-code`
     );
 
     const result = await signInPromise;
@@ -145,7 +146,7 @@ describe('AuthService OAuth flow', () => {
     latestWindow?.webContents.emit(
       'will-navigate',
       event,
-      'https://luis-ruiz.com/nucleus/auth/callback/success?access_token=legacy&refresh_token=legacy-refresh'
+      `${NUCLEUS_OAUTH_SUCCESS_URL}?access_token=legacy&refresh_token=legacy-refresh`
     );
 
     const result = await signInPromise;
