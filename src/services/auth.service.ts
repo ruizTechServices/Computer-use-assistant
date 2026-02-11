@@ -19,6 +19,11 @@ const SUPABASE_ANON_KEY = process.env.NUCLEUS_SUPABASE_ANON_KEY || process.env.S
 
 const AUTH_STATE_PATH = path.join(BASE_PATH, 'auth-state.json');
 
+/** Strip www. prefix from a URL so www and non-www variants match. */
+function normalizeUrl(url: string): string {
+  return url.replace('://www.', '://');
+}
+
 // -----------------------------------------------------------------------------
 // Types
 // -----------------------------------------------------------------------------
@@ -236,7 +241,7 @@ class AuthService {
 
         // Also check after page loads (for when tokens are in URL params)
         this.authWindow.webContents.on('did-navigate', async (_event, url) => {
-          if (url.startsWith(NUCLEUS_OAUTH_SUCCESS_URL)) {
+          if (normalizeUrl(url).startsWith(normalizeUrl(NUCLEUS_OAUTH_SUCCESS_URL))) {
             await this.handleSuccessUrl(url, resolveOnce);
           }
         });
@@ -262,7 +267,7 @@ class AuthService {
     console.log('[Auth] Navigation detected:', url);
 
     // Check if this is our success URL with tokens
-    if (url.startsWith(NUCLEUS_OAUTH_SUCCESS_URL)) {
+    if (normalizeUrl(url).startsWith(normalizeUrl(NUCLEUS_OAUTH_SUCCESS_URL))) {
       event.preventDefault();
       await this.handleSuccessUrl(url, resolve);
     }
